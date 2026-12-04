@@ -220,7 +220,13 @@ class DeviceBehaviour:
                 self.state.pop("registration", None)
                 log("  registration mode ended")
         elif t == "access.acl.sync":
-            log(f"  access list synced: {len(p['rules'])} badge rule(s)")
+            # The simulator only shows the copy; verifying its signature is the job of a real access point.
+            rules = json.loads(p["document"])
+            hours = (rules["expiresAt"] - rules["issuedAt"]) / 3_600_000
+            log(f"  access rules: {len(rules['cards'])} card(s), {len(rules['rules'])} rule(s), usable offline for {hours:.0f} h")
+        elif t == "door.mode.set":
+            self.state["mode"] = p["mode"]
+            log(f"  mode: {p['mode']}")
 
     async def handle_session(self, dev: SimDevice, ready: dict) -> None:
         p = ready["payload"]
@@ -251,6 +257,10 @@ class DeviceBehaviour:
     async def receive_loop(self, dev: SimDevice) -> None:
         while True:
             msg = await dev.recv_message(timeout=3600)
+            if msg["type"] == "access.result":
+                who = f" ({msg['payload']['name']})" if msg["payload"].get("name") else ""
+                log(f"<- access.result: {'OPEN' if msg['payload']['granted'] else 'refused'} {msg['payload']['reason']}{who}")
+                continue
             if msg["type"] == "card.result":
                 self.on_card_result(msg["payload"])
                 continue

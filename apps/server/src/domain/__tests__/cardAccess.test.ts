@@ -35,7 +35,7 @@ const CARD_B = "04:B3:3C:2D";
 const CARD_C = "0411223344556677";
 
 /** An online reader and a function that presents a card to it and returns the server's answer. */
-async function reader(type: "access" | "door" | "display" = "access") {
+async function reader(type: "door" | "display" = "door") {
   const { identity, deviceId } = await h.enrollDevice({ type });
   const dev: TestDevice = h.connectDevice(deviceId, identity);
   await dev.ready;
@@ -255,7 +255,7 @@ describe("maintenance menu actions", () => {
     const room = await RoomModel.create({ building: building._id, code: "B2-104", name: "Lab", floor: 1 });
     await admin.request("POST", "/users", person);
 
-    const { identity, deviceId } = await h.enrollDevice({ type: "access", room: String(room._id) });
+    const { identity, deviceId } = await h.enrollDevice({ type: "door", room: String(room._id) });
     const dev = h.connectDevice(deviceId, identity);
     await dev.ready;
     await dev.next("session.ready");
@@ -336,7 +336,7 @@ describe("maintenance menu actions", () => {
   });
 
   it("a status needs a linked room, and restart is audited", async () => {
-    const { identity, deviceId } = await h.enrollDevice({ type: "access" });
+    const { identity, deviceId } = await h.enrollDevice({ type: "door" });
     await admin.request("POST", "/users", OPERATOR);
     const dev = h.connectDevice(deviceId, identity);
     await dev.ready;
