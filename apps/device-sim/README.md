@@ -40,13 +40,16 @@ python3 apps/device-sim/sim.py enroll --name door-1 --run
 ## Cards and registration mode
 
 ```bash
-python3 apps/device-sim/sim.py enroll --name panel-1 --type access --run   # approve it in the console
+python3 apps/device-sim/sim.py enroll --name panel-1 --type door --run   # approve it in the console
 python3 apps/device-sim/sim.py run --name panel-1 --taps
 04:A2:2B:1C        # typed on stdin: a card is presented
 ```
 
 In the console, start a card registration on `panel-1` (Students > Register cards): every serial number typed
 while it runs is collected instead of logging anyone in.
+
+Enrolled with `--type access` instead, the simulator is an access unit: every card is a request to pass, the server
+answers `access.result` and the simulator prints `OPEN` or `refused` with the reason.
 
 ## What `selftest` checks
 
