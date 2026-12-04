@@ -197,6 +197,18 @@ instructions aloud with the **emergency voice** (`TTS_EMERGENCY_VOICE`, a seriou
 
 The kinds of devices are data in `packages/protocol/src/devices.ts`: label, **capabilities** (`display`, `audio`, `access`, `signals`) and who may approve a connection request (access units, which open doors, need an administrator). Targeting and card reading ask for a capability instead of comparing type names, so a new kind is one registry entry plus its client. On the **Device types** page (`GET`/`PATCH /api/device-types`) an administrator can close connection requests of a kind and set after how long offline it raises an alert (empty: `DEVICE_OFFLINE_ALERT_SECONDS`; 0: never).
 
+## Access control
+
+A card presented to an **access point** (an access unit, or a door unit switched to access control from its page in the console) is a request to pass. Rules (**Access control** page, `/api/access/rules`, administrators and operators, every change audited) open one room for one person or one group, on chosen days and hours (campus time zone, a window may cross midnight), optionally between two dates. Nobody passes without a rule, administrators included.
+
+- **Online, the server decides** (`event.badge`, answered `access.result`, never queued), so a withdrawn card or rule takes effect at once. The terminal's maintenance menu on a door in access mode is reached by asking for it first; that card then opens no door (`intent: "menu"`).
+- **Offline, the door decides from a signed copy** of its room's rules (`access.acl.sync`: the JSON text and the server's signature over it, verified with the pinned server key, so a copy edited on disk is refused). It holds card serial numbers and hours, no names. It is renewed on every change, on reconnection and on a timer, and is usable for `ACCESS_CACHE_TTL_HOURS` (24); after that **every card is refused** until the server answers again. A door whose clock is behind the date of its copy refuses too. At most 1,000 cards and 100 rules fit; the console shows how many were left out.
+- **Journal**: every passage, granted or refused, with the reason. Offline ones are kept by the door and handed over when it reconnects (`access.events`, acknowledged, stored once). Filter and export as CSV; entries are removed after `ACCESS_LOG_RETENTION_DAYS` (180).
+
+**Outage decision and its risk.** A card withdrawn while a door is offline keeps opening it until the copy expires. Lower `ACCESS_CACHE_TTL_HOURS` to shorten that, at the price of doors that refuse everyone sooner in a long outage. **Fire safety is not software's job here**: leaving a room and releasing doors on a fire alarm must be wired in hardware (a mechanical exit, a lock released by the fire panel), whatever any of these programs does. The wiring of a real installation still needs sign-off.
+
+The access unit application is the `SmartCampus-DoorAccess` repository.
+
 ## Device gateway
 
 Devices (door units, faculty displays, access units) connect to `/ws/device` and authenticate with a
