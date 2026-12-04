@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useParams } from "react-router-dom";
 import { AudioSettingsCard } from "@/components/AudioSettingsCard";
 import { ConnectionBadge } from "@/components/DeviceBadges";
+import { DoorModeCard } from "@/components/DoorModeCard";
 import { DisplayConfigEditor } from "@/components/DisplayConfigEditor";
 import { DoorPreview, type PreviewReservation, type PreviewAnnouncement, type PreviewRoom, type PreviewStatus } from "@/components/DoorPreview";
 import { ErrorText, Field } from "@/components/Field";
@@ -72,8 +73,9 @@ export function DeviceDetailPage() {
   const online = status.online ? status.online.has(d.id) : d.online;
   const drift = computeDrift(d);
   const revoked = d.status === "revoked";
-  const hasScreen = d.type !== "access";
-  const tabs = TABS.filter((t) => !revoked && (t.id !== "display" || hasScreen));
+  const hasScreen = d.capabilities.includes("display");
+  const hasSpeaker = d.capabilities.includes("audio");
+  const tabs = TABS.filter((t) => !revoked && (t.id !== "display" || hasScreen) && (t.id !== "audio" || hasSpeaker));
   const activeTab = tabs.some((t) => t.id === tab) ? tab : "overview";
 
   async function revoke() {
@@ -178,7 +180,9 @@ export function DeviceDetailPage() {
             </Card>
           </div>
     
-          {hasScreen && (
+          {d.type === "door" && !revoked && <DoorModeCard device={d} onChanged={reloadDevice} />}
+
+          {hasScreen && d.mode !== "access" && (
             <Card>
               <CardHeader>
                 <CardTitle>Live preview</CardTitle>
