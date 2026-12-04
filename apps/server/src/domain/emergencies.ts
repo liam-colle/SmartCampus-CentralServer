@@ -12,6 +12,7 @@ import { consoleBus } from "../gateway/consoleBus.js";
 import { enqueueCommand } from "./commands.js";
 import { config } from "../config.js";
 import type { ChimeId } from "../lib/chimes.js";
+import { emergencyChime } from "./chimeSettings.js";
 import { MAX_SPEECH_CHARS, emergencyVoiceId, speak } from "./intercom.js";
 import { requireTargetDevices, type Targets } from "./targeting.js";
 
@@ -123,7 +124,7 @@ export async function triggerEmergency(input: EmergencyInput, actor: Actor) {
   // After the visual alert and the alarm are queued, so a slow or broken voice engine never delays them.
   if (input.speak) {
     // Said twice first: the opening words of an alarm are the ones people miss while a door slams.
-    await speakAlert(emergency, `Attention. Attention. ${emergency.title}. ${emergency.instructions}`, { devices: deviceIds }, input.voice, !input.testMode, actor, true, EMERGENCY_CHIMES[emergency.kind]);
+    await speakAlert(emergency, `Attention. Attention. ${emergency.title}. ${emergency.instructions}`, { devices: deviceIds }, input.voice, !input.testMode, actor, true, await emergencyChime(EMERGENCY_CHIMES[emergency.kind]));
   }
   return emergency;
 }
@@ -166,7 +167,7 @@ async function speakAlert(
           // A voice chosen for this alert wins; otherwise the emergency voice, so every alert sounds the same.
           voice: voice ?? emergencyVoiceId(),
           ...(grave && { speed: config.TTS_EMERGENCY_SPEED }),
-          ...(chime && { chime }),
+          ...(chime && { chime, level: "emergency" as const }),
           loud: true,
           emergencyId: emergency.emergencyId,
           title: `Emergency: ${emergency.title}`,

@@ -20,6 +20,7 @@ const announcementInput = z.object({
   priority: z.enum(ANNOUNCE_PRIORITIES).default("info"),
   targets: targetsInput,
   expiresAt: z.coerce.date().optional(),
+  chime: z.boolean().optional(),
 });
 
 const dto = (a: InstanceType<typeof AnnouncementModel>) => ({
