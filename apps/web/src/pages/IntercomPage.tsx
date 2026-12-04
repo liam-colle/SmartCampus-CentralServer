@@ -2,7 +2,7 @@ import { Radio, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AudioRecorder } from "@/components/AudioRecorder";
 import { ErrorText, Field } from "@/components/Field";
-import { VoiceAnnouncement } from "@/components/VoiceAnnouncement";
+import { ChimePicker, ImportanceField, VoiceAnnouncement, type Chime } from "@/components/VoiceAnnouncement";
 import { LiveAnnouncement } from "@/components/LiveAnnouncement";
 import { PageHeader } from "@/components/PageHeader";
 import { emptyTargetState, TargetPicker, toTargets, type TargetState } from "@/components/TargetPicker";
@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
-import { formatBytes, timeAgo, type Announcement, type Asset, type Page } from "@/lib/types";
+import { formatBytes, timeAgo, type Announcement, type AnnouncePriority, type Asset, type Page } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
 
 export function IntercomPage() {
@@ -227,6 +227,8 @@ function NewSound({ onSaved }: { onSaved: () => void }) {
 
 function BroadcastDialog({ asset, onClose, onSent }: { asset: Asset; onClose: () => void; onSent: () => void }) {
   const [targets, setTargets] = useState<TargetState>(emptyTargetState());
+  const [chime, setChime] = useState<Chime>("");
+  const [level, setLevel] = useState<AnnouncePriority>("info");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -237,7 +239,7 @@ function BroadcastDialog({ asset, onClose, onSent }: { asset: Asset; onClose: ()
     setBusy(true);
     setError(null);
     try {
-      await api("/intercom/broadcasts", { body: { assetId: asset.id, targets: chosen } });
+      await api("/intercom/broadcasts", { body: { assetId: asset.id, targets: chosen, level, ...(chime && { chime }) } });
       onSent();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Broadcast failed");
@@ -252,6 +254,9 @@ function BroadcastDialog({ asset, onClose, onSent }: { asset: Asset; onClose: ()
           <DialogTitle>Broadcast "{asset.name}"</DialogTitle>
         </DialogHeader>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
+          <ImportanceField idPrefix="b" value={level} onChange={setLevel} />
+          <ChimePicker idPrefix="b" level={level} value={chime} onChange={setChime} />
+          {chime && <p className="text-xs text-muted-foreground">A chime can only be added in front of a WAV recording.</p>}
           <TargetPicker value={targets} onChange={setTargets} />
           <p className="text-sm text-muted-foreground">
             Screens that are offline play it only if they come back within <Badge variant="muted">5 minutes</Badge>. Devices skip it during their quiet hours.

@@ -1,6 +1,7 @@
 import type { DeviceRegistry } from "../gateway/registry.js";
 import { recordAudit } from "../lib/audit.js";
 import { DeviceModel } from "../models/device.js";
+import { offlineGraceMs } from "./deviceTypes.js";
 import { notifyManagers } from "./messages.js";
 
 const label = (d: { name?: string | null; deviceId: string }) => d.name || d.deviceId;
@@ -15,24 +16,31 @@ export function watchDevices(registry: DeviceRegistry, graceMs: number) {
   const timers = new Map<string, NodeJS.Timeout>();
   /** Devices an alert was raised for and that have not come back yet. */
   const alerted = new Set<string>();
+  let stopped = false;
 
-  const arm = (deviceId: string) => {
-    if (timers.has(deviceId) || alerted.has(deviceId)) return;
-    const timer = setTimeout(() => {
-      timers.delete(deviceId);
-      void raise(deviceId);
-    }, graceMs);
-    timer.unref();
-    timers.set(deviceId, timer);
+  const arm = async (deviceId: string) => {
+    try {
+      const delayMs = await offlineGraceMs(deviceId, graceMs);
+      // Checked after the lookup: the device may be back, or another disconnection may have armed the timer meanwhile.
+      if (delayMs === 0 || stopped || registry.isOnline(deviceId) || timers.has(deviceId) || alerted.has(deviceId)) return;
+      const timer = setTimeout(() => {
+        timers.delete(deviceId);
+        void raise(deviceId, delayMs);
+      }, delayMs);
+      timer.unref();
+      timers.set(deviceId, timer);
+    } catch (err) {
+      console.error("device alert not armed", err instanceof Error ? err.message : err);
+    }
   };
 
-  async function raise(deviceId: string) {
+  async function raise(deviceId: string, delayMs: number) {
     try {
       if (registry.isOnline(deviceId)) return;
       const device = await DeviceModel.findOne({ deviceId, status: "active" });
       if (!device) return; // revoked or deleted on purpose: not an incident
       alerted.add(deviceId);
-      const minutes = Math.max(1, Math.round(graceMs / 60_000));
+      const minutes = Math.max(1, Math.round(delayMs / 60_000));
       await recordAudit(null, "device.offline", { type: "device", id: deviceId }, { name: label(device), lastSeenAt: device.lastSeenAt ?? null });
       await notifyManagers(
         `${label(device)} is offline`,
@@ -67,10 +75,11 @@ export function watchDevices(registry: DeviceRegistry, graceMs: number) {
   // After a server restart no device is connected yet. Each active one gets the grace period to dial back in.
   void DeviceModel.find({ status: "active" })
     .select("deviceId")
-    .then((devices) => devices.forEach((d) => !registry.isOnline(d.deviceId) && arm(d.deviceId)))
+    .then((devices) => devices.forEach((d) => !registry.isOnline(d.deviceId) && void arm(d.deviceId)))
     .catch((err) => console.error("device alert start failed", err instanceof Error ? err.message : err));
 
   return () => {
+    stopped = true;
     registry.off("offline", arm);
     registry.off("online", onOnline);
     timers.forEach(clearTimeout);

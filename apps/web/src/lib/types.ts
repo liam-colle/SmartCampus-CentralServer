@@ -589,3 +589,14 @@ export interface Overview {
   people: { total: number };
   activity: { id: string; at: string; actor: string; action: string; target: string }[];
 }
+
+export interface DeviceTypeInfo {
+  type: DeviceType;
+  label: string;
+  description: string;
+  capabilities: string[];
+  approval: "managers" | "admins";
+  enrollmentOpen: boolean;
+  offlineAlertSeconds: number | null;
+  deviceCount: number;
+}

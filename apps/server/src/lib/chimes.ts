@@ -155,9 +155,14 @@ export function renderChime(id: ChimeId, sampleRate: number): Float32Array {
 
 const toPcm = (value: number) => Math.max(-32768, Math.min(32767, Math.round(value * 32767)));
 
-/** The chime on its own, as a WAV file, to pre-listen. */
-export function chimeWav(id: ChimeId, sampleRate = 44_100): Buffer {
-  const samples = Int16Array.from(renderChime(id, sampleRate), toPcm);
+/** Full volume of a chime, in percent: each group keeps its own loudness relative to the others (`GROUP_PEAK`). */
+export const FULL_VOLUME = 100;
+
+const renderAt = (id: ChimeId, sampleRate: number, volume: number) => renderChime(id, sampleRate).map((v) => (v * volume) / FULL_VOLUME);
+
+/** The chime on its own, as a WAV file: to pre-listen, or to play before an announcement that is only shown. */
+export function chimeWav(id: ChimeId, sampleRate = 44_100, volume = FULL_VOLUME): Buffer {
+  const samples = Int16Array.from(renderAt(id, sampleRate, volume), toPcm);
   return writeWav({ sampleRate, channels: 1, samples });
 }
 
@@ -166,11 +171,11 @@ export function chimeWav(id: ChimeId, sampleRate = 44_100): Buffer {
  * channel count. Returns null when the voice is not a 16-bit PCM WAV or the chime is unknown (a value saved by an older
  * version, say), so the caller can send the voice as it is.
  */
-export function prependChime(voice: Buffer, id: string): Buffer | null {
+export function prependChime(voice: Buffer, id: string, volume = FULL_VOLUME): Buffer | null {
   const spec = specOf(id);
   const speech: PcmWav | null = spec ? readWav(voice) : null;
   if (!spec || !speech) return null;
-  const chime = renderChime(spec.id as ChimeId, speech.sampleRate);
+  const chime = renderAt(spec.id as ChimeId, speech.sampleRate, volume);
   const pause = Math.round(spec.pause * speech.sampleRate);
   const frames = chime.length + pause;
   const samples = new Int16Array(frames * speech.channels + speech.samples.length);

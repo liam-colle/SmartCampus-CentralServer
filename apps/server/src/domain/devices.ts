@@ -1,8 +1,10 @@
 import { fingerprint, loadPublicKey } from "@smartcampus/handshake";
-import { CloseCode, ulid } from "@smartcampus/protocol";
+import { CloseCode, deviceTypeSpec, ulid } from "@smartcampus/protocol";
 import { config } from "../config.js";
 import { HttpError } from "../lib/errors.js";
+import { settingsOf } from "./deviceTypes.js";
 import { DeviceModel, requestDto, type DeviceDoc, type DeviceType } from "../models/device.js";
+import type { Role } from "../models/user.js";
 import { consoleBus } from "../gateway/consoleBus.js";
 import { registry } from "../gateway/registry.js";
 
@@ -44,6 +46,8 @@ export async function requestEnrollment(input: {
     await existing.deleteOne(); // expired request: the same key may ask again
   }
 
+  if (!(await settingsOf(input.type)).enrollmentOpen) throw new HttpError(403, "Connection requests for this kind of device are closed");
+
   const waiting = await DeviceModel.countDocuments({ status: "pending", enrollExpiresAt: { $gt: now } });
   if (waiting >= config.MAX_PENDING_ENROLLMENTS) throw new HttpError(429, "Too many pending requests, try again later");
 
@@ -77,11 +81,21 @@ export function listPendingRequests() {
   return DeviceModel.find({ status: "pending", enrollExpiresAt: { $gt: new Date() } }).sort({ createdAt: 1 });
 }
 
+/** Some kinds of device may only be let in by an administrator (see the device type registry). */
+async function assertMayApprove(deviceId: string, role: Role): Promise<void> {
+  const request = await DeviceModel.findOne({ deviceId, status: "pending" }, { type: 1 });
+  if (request && deviceTypeSpec(request.type as DeviceType).approval === "admins" && role !== "admin") {
+    throw new HttpError(403, "Only an administrator may approve this kind of device");
+  }
+}
+
 /** Step 2a, from the console: the device becomes active and can complete the handshake. */
 export async function approveRequest(
   deviceId: string,
   input: { name?: string; room?: string; groups?: string[] },
+  approverRole: Role,
 ): Promise<DeviceDoc> {
+  await assertMayApprove(deviceId, approverRole);
   const set: Record<string, unknown> = { status: "active" };
   if (input.name) set.name = input.name;
   if (input.room) set.room = input.room;

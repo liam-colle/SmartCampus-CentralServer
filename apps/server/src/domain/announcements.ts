@@ -5,7 +5,11 @@ import { AnnouncementModel } from "../models/announcement.js";
 import { CommandModel } from "../models/command.js";
 import { DeviceModel } from "../models/device.js";
 import type { PublicUser } from "../models/user.js";
+import { chimeWav } from "../lib/chimes.js";
+import { ensureAudioAsset } from "./assets.js";
+import { resolveChime } from "./chimeSettings.js";
 import { enqueueCommand } from "./commands.js";
+import { AUDIO_COMMAND_TTL_SECONDS } from "./intercom.js";
 import { requireTargetDevices, type Targets } from "./targeting.js";
 
 type Actor = Pick<PublicUser, "id" | "name">;
@@ -19,6 +23,8 @@ export interface AnnouncementInput {
   priority: PayloadOf<"announce.show">["priority"];
   targets: Targets;
   expiresAt?: Date;
+  /** Sounds the chime chosen for this priority on the targeted speakers. Quiet hours silence it like any ordinary audio. */
+  chime?: boolean;
 }
 
 /**
@@ -56,11 +62,21 @@ export async function createAnnouncement(input: AnnouncementInput, actor: Actor)
     await DeviceModel.updateOne({ deviceId }, { $set: { [`desired.announcements.${announcement.announcementId}`]: payload } });
     await enqueueCommand(deviceId, "announce.show", payload, ttlSeconds);
   }
+  if (input.chime) await playChimeFor(announcement.announcementId, input.priority, deviceIds, actor);
   await recordAudit(actor, "announcement.create", { type: "announcement", id: announcement.announcementId }, {
     priority: announcement.priority,
     devices: deviceIds.length,
   });
   return announcement;
+}
+
+/** Queued as ordinary audio (never `urgent`), so each device applies its own volume and quiet hours to it. */
+async function playChimeFor(announcementId: string, priority: AnnouncementInput["priority"], deviceIds: string[], actor: Actor) {
+  const chime = await resolveChime("auto", priority);
+  if (!chime) return;
+  const asset = await ensureAudioAsset(chimeWav(chime.id, undefined, chime.volume), `Chime: ${chime.id} at ${chime.volume}%`, actor);
+  const payload = { announcementId, title: "Chime", assetId: asset.assetId, sha256: asset.sha256, size: asset.size };
+  for (const deviceId of deviceIds) await enqueueCommand(deviceId, "audio.play", payload, AUDIO_COMMAND_TTL_SECONDS);
 }
 
 /** Takes an announcement off every screen and out of their desired state. */
@@ -74,7 +90,7 @@ export async function cancelAnnouncement(announcementId: string, actor: Actor) {
 
   // An unsent announce.show must never reach a device after its cancellation.
   await CommandModel.updateMany(
-    { type: "announce.show", "payload.announcementId": announcementId, status: { $in: ["pending", "sent"] } },
+    { type: { $in: ["announce.show", "audio.play"] }, "payload.announcementId": announcementId, status: { $in: ["pending", "sent"] } },
     { $set: { status: "superseded" } },
   );
   for (const deviceId of announcement.deviceIds) {

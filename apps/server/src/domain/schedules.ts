@@ -1,4 +1,4 @@
-import { ANNOUNCE_PRIORITIES, statusKey, ulid } from "@smartcampus/protocol";
+import { ANNOUNCE_PRIORITIES, statusKey, typesWith, ulid } from "@smartcampus/protocol";
 import { z } from "zod";
 import { config } from "../config.js";
 import { requireTts } from "../infra/tts.js";
@@ -10,7 +10,7 @@ import { DeviceModel } from "../models/device.js";
 import { RoomStatusModel } from "../models/roomStatus.js";
 import { ScheduleModel } from "../models/schedule.js";
 import { createAnnouncement } from "./announcements.js";
-import { CHIME_IDS, type ChimeId } from "../lib/chimes.js";
+import { CHIME_CHOICES, type ChimeChoice, type ChimeLevel } from "./chimeSettings.js";
 import { MAX_SPEECH_CHARS, speak } from "./intercom.js";
 import { targetsInput, type Targets } from "./targeting.js";
 
@@ -45,8 +45,8 @@ const contentInput = z
     text: z.string().trim().min(1).max(2000),
     priority: z.enum(ANNOUNCE_PRIORITIES).default("info"),
     voice: z.string().trim().max(60).default(""),
-    // Voice only: the chime played before the voice, by severity.
-    chime: z.enum(CHIME_IDS).optional(),
+    // "auto" follows the chime chosen for the priority. An announcement that is only shown has no other choice.
+    chime: z.enum(CHIME_CHOICES).optional(),
     expiresAfterMinutes: z.number().int().min(1).max(10_080).optional(),
   })
   .strict();
@@ -159,7 +159,7 @@ export async function deleteSchedule(scheduleId: string, actor: Actor) {
 
 /** Screens of a room, for a status trigger without explicit targets. */
 async function targetsOfRoom(roomId: string): Promise<Targets> {
-  const devices = await DeviceModel.find({ room: roomId, status: "active", type: { $in: ["door", "display"] } }, { deviceId: 1 });
+  const devices = await DeviceModel.find({ room: roomId, status: "active", type: { $in: typesWith("display") } }, { deviceId: 1 });
   if (devices.length === 0) throw new HttpError(400, "No screen is linked to this room");
   return { devices: devices.map((d) => d.deviceId) };
 }
@@ -175,7 +175,7 @@ export async function executeSchedule(schedule: ScheduleDoc, context: { roomId?:
     if (!targets) throw new HttpError(400, "This schedule has no targets");
     const content = schedule.content;
     if (content.kind === "voice") {
-      await speak({ text: content.text, voice: content.voice || undefined, title: content.title || undefined, chime: (content.chime as ChimeId | undefined) || undefined, targets }, actor);
+      await speak({ text: content.text, voice: content.voice || undefined, title: content.title || undefined, chime: (content.chime as ChimeChoice | undefined) || undefined, level: content.priority as ChimeLevel, targets }, actor);
     } else {
       await createAnnouncement(
         {
@@ -183,6 +183,7 @@ export async function executeSchedule(schedule: ScheduleDoc, context: { roomId?:
           text: content.text,
           priority: content.priority as "info" | "important" | "urgent",
           targets,
+          chime: Boolean(content.chime),
           expiresAt: content.expiresAfterMinutes ? new Date(Date.now() + content.expiresAfterMinutes * 60_000) : undefined,
         },
         actor,

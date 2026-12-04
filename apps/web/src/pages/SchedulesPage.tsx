@@ -4,7 +4,7 @@ import { ErrorText, Field } from "@/components/Field";
 import { PageHeader } from "@/components/PageHeader";
 import { TemplatePicker } from "@/components/TemplatePicker";
 import { emptyTargetState, TargetPicker, toTargets, type TargetState } from "@/components/TargetPicker";
-import { ChimePicker, VoicePicker, type Chime } from "@/components/VoiceAnnouncement";
+import { ChimePicker, ImportanceField, VoicePicker, type Chime } from "@/components/VoiceAnnouncement";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -159,7 +159,8 @@ function ScheduleDialog({ statuses, onClose, onSaved }: { statuses: RoomStatusDe
   const [kind, setKind] = useState<"text" | "voice">("text");
   const [content, setContent] = useState({ title: "", text: "", priority: "info" as AnnouncePriority, expires: "" });
   const [choice, setChoice] = useState({ language: "", voice: "" });
-  const [chime, setChime] = useState<Chime>("");
+  const [chime, setChime] = useState<Chime>("auto");
+  const [soundChime, setSoundChime] = useState(false);
   const [trigger, setTrigger] = useState<TriggerKind>("daily");
   const [when, setWhen] = useState({ at: toLocalInput(new Date(Date.now() + 3_600_000)), time: "08:00", days: [1, 2, 3, 4, 5], status: "closed", roomId: "" });
   const [roomScreens, setRoomScreens] = useState(true);
@@ -195,8 +196,8 @@ function ScheduleDialog({ statuses, onClose, onSaved }: { statuses: RoomStatusDe
           name,
           content:
             kind === "voice"
-              ? { kind, text: content.text, voice: picked, ...(chime && { chime }) }
-              : { kind, title: content.title, text: content.text, priority: content.priority, ...(content.expires && { expiresAfterMinutes: Number(content.expires) }) },
+              ? { kind, text: content.text, voice: picked, priority: content.priority, ...(chime && { chime }) }
+              : { kind, title: content.title, text: content.text, priority: content.priority, ...(soundChime && { chime: "auto" }), ...(content.expires && { expiresAfterMinutes: Number(content.expires) }) },
           trigger: triggerBody,
           ...(chosen && { targets: chosen }),
         },
@@ -252,6 +253,12 @@ function ScheduleDialog({ statuses, onClose, onSaved }: { statuses: RoomStatusDe
                 className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
               />
             </Field>
+            {kind === "text" && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={soundChime} onChange={(e) => setSoundChime(e.target.checked)} className="size-4 accent-primary" />
+                Sound the chime of this priority
+              </label>
+            )}
             {kind === "text" ? (
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Priority" htmlFor="sc-priority">
@@ -271,7 +278,8 @@ function ScheduleDialog({ statuses, onClose, onSaved }: { statuses: RoomStatusDe
               catalogue && (
                 <>
                   <VoicePicker idPrefix="sc" catalogue={catalogue} language={pickedLanguage} voice={picked} onChange={setChoice} />
-                  <ChimePicker idPrefix="sc" value={chime} onChange={setChime} />
+                  <ImportanceField idPrefix="sc" value={content.priority} onChange={(priority) => setContent({ ...content, priority })} />
+                  <ChimePicker idPrefix="sc" level={content.priority} value={chime} onChange={setChime} />
                 </>
               )
             )}

@@ -22,7 +22,7 @@ const contentSchema = new Schema(
     priority: { type: String, enum: ANNOUNCE_PRIORITIES, default: "info" },
     voice: { type: String, default: "" },
     // Voice only: the chime played before the voice, by severity. Absent: none.
-    chime: { type: String, enum: [...CHIME_IDS] },
+    chime: { type: String, enum: [...CHIME_IDS, "auto"] },
     // A text announcement disappears this long after it is shown. Absent: it stays until cancelled.
     expiresAfterMinutes: { type: Number },
   },

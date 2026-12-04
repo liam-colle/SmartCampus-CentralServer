@@ -1,7 +1,7 @@
+import { DEVICE_TYPES, deviceTypeSpec, type DeviceType } from "@smartcampus/protocol";
 import { Schema, model, type HydratedDocument, type InferSchemaType } from "mongoose";
 
-export const DEVICE_TYPES = ["door", "display", "access"] as const;
-export type DeviceType = (typeof DEVICE_TYPES)[number];
+export { DEVICE_TYPES, type DeviceType };
 
 /**
  * pending: connection request waiting for an admin. active: may connect. denied: request refused.
@@ -46,6 +46,7 @@ export const DeviceModel = model("Device", deviceSchema);
 export const deviceDto = (d: DeviceDoc, online: boolean) => ({
   id: d.deviceId,
   type: d.type,
+  capabilities: deviceTypeSpec(d.type as DeviceType).capabilities,
   name: d.name,
   status: d.status,
   fingerprint: d.fingerprint,
