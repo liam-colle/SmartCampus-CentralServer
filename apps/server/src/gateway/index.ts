@@ -2,6 +2,7 @@ import type { Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { CloseCode, MAX_FRAME_BYTES } from "@smartcampus/protocol";
 import { WebSocketServer } from "ws";
+import { setDocumentSigningKey } from "../infra/documentSigner.js";
 import { authenticateAdmin, handleAdminSocket } from "./adminSocket.js";
 import { LIVE_SOCKET_MAX_PAYLOAD, handleLiveSocket } from "./liveSocket.js";
 import { handleDeviceSocket, type DeviceSocketOptions } from "./deviceSocket.js";
@@ -24,6 +25,7 @@ const reject = (socket: Duplex, status: string) => {
  *   /ws/live    the console's microphone, for a live announcement (session cookie)
  */
 export function attachGateway(server: Server, opts: GatewayOptions) {
+  setDocumentSigningKey(opts.serverPrivateKey);
   // Frames are small; the limit also covers the encryption overhead (counter + tag).
   const maxPayload = MAX_FRAME_BYTES + 64;
   const deviceWss = new WebSocketServer({ noServer: true, maxPayload });
