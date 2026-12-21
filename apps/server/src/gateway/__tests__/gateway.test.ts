@@ -62,7 +62,7 @@ beforeEach(async () => {
 async function enrolled(type: "door" | "display" | "access" = "door") {
   const identity = generateIdentity();
   const req = await requestEnrollment({ publicKey: identity.publicKey, type, name: "Test device" });
-  await approveRequest(req.deviceId, {});
+  await approveRequest(req.deviceId, {}, "admin");
   return { identity, deviceId: req.deviceId, req };
 }
 
@@ -79,7 +79,7 @@ describe("enrollment", () => {
     expect(pending).toHaveLength(1);
     expect(pending[0]).toMatchObject({ deviceId: req.deviceId, name: "lobby door", requestIp: "10.0.0.7", fingerprint: req.fingerprint });
 
-    const device = await approveRequest(req.deviceId, { name: "Door B2-104", groups: ["floor-2"] });
+    const device = await approveRequest(req.deviceId, { name: "Door B2-104", groups: ["floor-2"] }, "admin");
     expect(device).toMatchObject({ status: "active", name: "Door B2-104", groups: ["floor-2"] });
     expect(device.enrollExpiresAt).toBeUndefined();
     expect(await enrollmentStatus(req.deviceId)).toBe("active");
@@ -89,7 +89,7 @@ describe("enrollment", () => {
   it("keeps the name the device asked for unless the admin gives another", async () => {
     const identity = generateIdentity();
     const req = await requestEnrollment({ publicKey: identity.publicKey, type: "door", name: "lobby door" });
-    expect((await approveRequest(req.deviceId, {})).name).toBe("lobby door");
+    expect((await approveRequest(req.deviceId, {}, "admin")).name).toBe("lobby door");
   });
 
   it("a denied request never authenticates and the key cannot ask again at once", async () => {
@@ -98,7 +98,7 @@ describe("enrollment", () => {
     await denyRequest(req.deviceId);
     expect(await enrollmentStatus(req.deviceId)).toBe("denied");
     await expect(requestEnrollment({ publicKey: identity.publicKey, type: "door" })).rejects.toThrow(/denied/);
-    await expect(approveRequest(req.deviceId, {})).rejects.toThrow(/not found or expired/);
+    await expect(approveRequest(req.deviceId, {}, "admin")).rejects.toThrow(/not found or expired/);
 
     const dev = connect(req.deviceId, identity);
     expect(await dev.closed).toBe(CloseCode.AuthFailed);
@@ -107,8 +107,8 @@ describe("enrollment", () => {
   it("a request can only be resolved once", async () => {
     const identity = generateIdentity();
     const req = await requestEnrollment({ publicKey: identity.publicKey, type: "door" });
-    await approveRequest(req.deviceId, {});
-    await expect(approveRequest(req.deviceId, {})).rejects.toThrow(/not found or expired/);
+    await approveRequest(req.deviceId, {}, "admin");
+    await expect(approveRequest(req.deviceId, {}, "admin")).rejects.toThrow(/not found or expired/);
     await expect(denyRequest(req.deviceId)).rejects.toThrow(/not found or expired/);
   });
 
@@ -126,7 +126,7 @@ describe("enrollment", () => {
     await DeviceModel.updateOne({ deviceId: req.deviceId }, { enrollExpiresAt: new Date(Date.now() - 1000) });
     expect(await enrollmentStatus(req.deviceId)).toBe("expired");
     expect(await listPendingRequests()).toHaveLength(0);
-    await expect(approveRequest(req.deviceId, {})).rejects.toThrow(/not found or expired/);
+    await expect(approveRequest(req.deviceId, {}, "admin")).rejects.toThrow(/not found or expired/);
     const renewed = await requestEnrollment({ publicKey: identity.publicKey, type: "door" });
     expect(renewed.deviceId).not.toBe(req.deviceId);
   });
@@ -162,7 +162,7 @@ describe("enrollment", () => {
     try {
       const a = await requestEnrollment({ publicKey: generateIdentity().publicKey, type: "door" });
       const b = await requestEnrollment({ publicKey: generateIdentity().publicKey, type: "display" });
-      await approveRequest(a.deviceId, {});
+      await approveRequest(a.deviceId, {}, "admin");
       await denyRequest(b.deviceId);
       expect(seen).toEqual([`requested:${a.deviceId}`, `requested:${b.deviceId}`, `approved:${a.deviceId}`, `denied:${b.deviceId}`]);
     } finally {

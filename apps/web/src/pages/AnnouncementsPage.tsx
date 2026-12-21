@@ -112,7 +112,7 @@ export function AnnouncementsPage() {
 const toIso = (local: string) => (local ? new Date(local).toISOString() : undefined);
 
 function AnnouncementDialog({ onClose, onSent }: { onClose: () => void; onSent: () => void }) {
-  const [form, setForm] = useState({ title: "", text: "", priority: "info" as AnnouncePriority, expires: "" });
+  const [form, setForm] = useState({ title: "", text: "", priority: "info" as AnnouncePriority, expires: "", chime: false });
   const [targets, setTargets] = useState<TargetState>(emptyTargetState());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -124,7 +124,7 @@ function AnnouncementDialog({ onClose, onSent }: { onClose: () => void; onSent: 
     setBusy(true);
     setError(null);
     try {
-      await api("/announcements", { body: { title: form.title || undefined, text: form.text, priority: form.priority, targets: chosen, expiresAt: toIso(form.expires) } });
+      await api("/announcements", { body: { title: form.title || undefined, text: form.text, priority: form.priority, targets: chosen, expiresAt: toIso(form.expires), chime: form.chime } });
       onSent();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send the announcement");
@@ -171,6 +171,10 @@ function AnnouncementDialog({ onClose, onSent }: { onClose: () => void; onSent: 
               <Input id="a-expires" type="datetime-local" value={form.expires} onChange={(e) => setForm({ ...form, expires: e.target.value })} />
             </Field>
           </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={form.chime} onChange={(e) => setForm({ ...form, chime: e.target.checked })} className="size-4 accent-primary" />
+            Sound the chime of this priority (skipped during quiet hours)
+          </label>
           <TargetPicker value={targets} onChange={setTargets} />
           <ErrorText>{error}</ErrorText>
           <DialogFooter>

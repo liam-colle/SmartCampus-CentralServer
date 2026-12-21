@@ -87,6 +87,7 @@ decision, so the shipped implementation speaks the OpenAI `POST /audio/speech` A
   16-bit PCM WAV, or an unknown chime, gets the voice sent as it is, with a warning in the log. `GET /api/intercom/chimes` lists them by group and
   `GET /api/intercom/chimes/:id` returns one to pre-listen to.
   **Emergencies** read their alert aloud after a chime of their own for each kind (`EMERGENCY_CHIMES` in `domain/emergencies.ts`: fire Buzz warning, bomb Dee-oo, nuclear Important manual override, biohazard Manual override, seismic Da-de-da, power Da-da C), and the all-clear after the calm information chime Doop. The read-out is made louder first (`lib/speechGain.ts`: gain to a fixed average level with a soft limiter, never a hard clip), and on the devices the alarm steps back while it speaks (Faculty: a fifth of its level and muffled above 700 Hz; door: a fifth of its level).
+  **Chimes by importance.** Each of information, important, urgent and emergency has a chime and a volume of its own, set on the **Chimes** page (`GET`/`PUT /api/intercom/chime-settings`, audited as `chimes.update`) and applied when an announcement asks for the chime `auto`: a voice (`level`), a recorded 16-bit WAV broadcast (a compressed file is refused: joining needs the samples), or a shown announcement (`chime: true`, which plays the sound of its priority on the same screens). Ordinary chimes travel as ordinary audio, so each device applies its volume and quiet hours to them; only the read-out of a real emergency is `urgent`. By default emergencies keep a different chime for each kind. Pre-listening takes the volume: `GET /api/intercom/chimes/:id?volume=60`.
 
 **Schedules** (`/schedules`, admins and operators). A schedule announces a text (on screens) or a voice, at a time or on an event:
 
@@ -191,6 +192,10 @@ and to the exact alert (kind, targets, wording, voice), is stored hashed and is 
 instructions aloud with the **emergency voice** (`TTS_EMERGENCY_VOICE`, a serious male voice; read at `TTS_EMERGENCY_SPEED`, 0.9 by default, after an "Attention. Attention." opening; the all-clear uses the same voice at a natural pace; a voice named in the request wins; an unknown configured voice falls back to the first one rather than silencing the read-out) as `audio.play` with `urgent`, which ignores quiet hours; it is done after the alarm is queued and its failure is recorded on the alert
 (`voice.status`) without affecting it. `POST /api/emergencies/:id/clear {message?, noticeSeconds?, speak?}` ends an alert with a notice the screens show afterwards
 (`emergency.clear.message`, for `noticeSeconds`: 10 to 900, 120 when omitted; `GET /api/emergencies/end-notice` serves the limits); `DELETE /api/emergencies/:id` still ends it without one.
+
+## Device types
+
+The kinds of devices are data in `packages/protocol/src/devices.ts`: label, **capabilities** (`display`, `audio`, `access`, `signals`) and who may approve a connection request (access units, which open doors, need an administrator). Targeting and card reading ask for a capability instead of comparing type names, so a new kind is one registry entry plus its client. On the **Device types** page (`GET`/`PATCH /api/device-types`) an administrator can close connection requests of a kind and set after how long offline it raises an alert (empty: `DEVICE_OFFLINE_ALERT_SECONDS`; 0: never).
 
 ## Device gateway
 

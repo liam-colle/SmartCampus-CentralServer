@@ -1,4 +1,4 @@
-import { ulid } from "@smartcampus/protocol";
+import { typesWith, ulid, type DeviceType } from "@smartcampus/protocol";
 import { HttpError } from "../lib/errors.js";
 import { recordAudit } from "../lib/audit.js";
 import { DeviceModel } from "../models/device.js";
@@ -20,8 +20,8 @@ const KEEP_AFTER_EXPIRY_MS = 24 * 3_600_000;
 /** Commands for a registration window are useless once it has closed. */
 const COMMAND_TTL_SECONDS = Math.ceil(REGISTRATION_WINDOW_MS / 1000);
 
-/** Readers that have an NFC antenna. Faculty displays are screens only. */
-export const READER_DEVICE_TYPES = ["access", "door"];
+/** Readers that have an NFC antenna: the types that can control access. */
+export const READER_DEVICE_TYPES: string[] = typesWith("access") satisfies DeviceType[];
 
 type SessionDoc = NonNullable<Awaited<ReturnType<typeof activeSessionOf>>>;
 

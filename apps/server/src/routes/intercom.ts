@@ -3,9 +3,16 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireRole } from "../auth/middleware.js";
 import { broadcastAudio, emergencyVoiceId, MAX_SPEECH_CHARS, previewSpeech, speak } from "../domain/intercom.js";
-import { CHIME_IDS, chimeCatalogue, chimeWav } from "../lib/chimes.js";
+import { ANNOUNCE_PRIORITIES } from "@smartcampus/protocol";
+import { CHIME_CHOICES, chimeMapping, chimeMappingInput, setChimeMapping } from "../domain/chimeSettings.js";
+import { CHIME_IDS, FULL_VOLUME, chimeCatalogue, chimeWav } from "../lib/chimes.js";
 import { targetsInput } from "../domain/targeting.js";
 import { ttsEngine } from "../infra/tts.js";
+
+const chimeFields = {
+  chime: z.enum(CHIME_CHOICES).optional(),
+  level: z.enum(ANNOUNCE_PRIORITIES).optional(),
+};
 
 /** InterCom: play a stored sound or a generated voice on chosen devices. Admins and operators only. */
 export const intercomRouter = Router();
@@ -13,7 +20,7 @@ intercomRouter.use(requireRole("admin", "operator"));
 
 intercomRouter.post("/broadcasts", async (req, res) => {
   const input = z
-    .object({ assetId: z.string().min(1).max(40), title: z.string().trim().max(200).optional(), targets: targetsInput })
+    .object({ assetId: z.string().min(1).max(40), title: z.string().trim().max(200).optional(), targets: targetsInput, ...chimeFields })
     .parse(req.body);
   const broadcast = await broadcastAudio(input, req.user!);
   res.status(201).json({ id: broadcast.announcementId, deviceCount: broadcast.deviceIds.length });
@@ -22,7 +29,7 @@ intercomRouter.post("/broadcasts", async (req, res) => {
 const speechInput = z.object({
   text: z.string().trim().min(1).max(MAX_SPEECH_CHARS),
   voice: z.string().min(1).max(60).optional(),
-  chime: z.enum(CHIME_IDS).optional(),
+  ...chimeFields,
 });
 
 // Each synthesis costs money or CPU on the engine, so it is limited per person, not per address.
@@ -49,10 +56,20 @@ intercomRouter.get("/chimes", (_req, res) => {
 /** Pre-listening to a chime on its own. */
 intercomRouter.get("/chimes/:id", (req, res) => {
   const id = z.enum(CHIME_IDS).parse(req.params.id);
+  const { volume } = z.object({ volume: z.coerce.number().int().min(0).max(FULL_VOLUME).default(FULL_VOLUME) }).parse(req.query);
   res.setHeader("Content-Type", "audio/wav");
   // Not cached for an hour: the chimes change with the server, and a browser that kept the old one would play it after an update.
   res.setHeader("Cache-Control", "no-cache");
-  res.send(chimeWav(id));
+  res.send(chimeWav(id, undefined, volume));
+});
+
+/** Which chime each level of seriousness plays, and how loud. */
+intercomRouter.get("/chime-settings", async (_req, res) => {
+  res.json(await chimeMapping());
+});
+
+intercomRouter.put("/chime-settings", async (req, res) => {
+  res.json(await setChimeMapping(chimeMappingInput.parse(req.body), req.user!));
 });
 
 /** Pre-listening: audio for the text, nothing stored and nothing sent to a screen. */

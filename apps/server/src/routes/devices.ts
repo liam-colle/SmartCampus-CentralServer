@@ -94,7 +94,7 @@ devicesRouter.post("/requests/:deviceId/approve", async (req, res) => {
   if (input.room) {
     if (!(await RoomModel.exists({ _id: objectId(input.room) }))) throw new HttpError(400, "Unknown room");
   }
-  const device = await approveRequest(String(req.params.deviceId), { ...input, room: input.room ?? undefined });
+  const device = await approveRequest(String(req.params.deviceId), { ...input, room: input.room ?? undefined }, req.user!.role);
   if (device.room) await pushRoomToDevice(device.deviceId, String(device.room));
   await recordAudit(req.user!, "device.approve", { type: "device", id: device.deviceId }, { name: device.name });
   res.json(deviceDto(device, false));

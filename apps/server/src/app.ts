@@ -16,6 +16,7 @@ import { authRouter } from "./routes/auth.js";
 import { cardRegistrationRouter } from "./routes/cardRegistration.js";
 import { buildingsRouter } from "./routes/buildings.js";
 import { devicesRouter, enrollRouter } from "./routes/devices.js";
+import { deviceTypesRouter } from "./routes/deviceTypes.js";
 import { emergenciesRouter } from "./routes/emergencies.js";
 import { facultyRouter } from "./routes/faculty.js";
 import { importRouter } from "./routes/import.js";
@@ -68,6 +69,7 @@ export function createApp(options: { serverPublicKey?: string } = {}) {
   if (options.serverPublicKey) api.use("/server-key", serverKeyRouter(options.serverPublicKey));
   api.use("/enroll", enrollRouter);
   api.use("/devices", devicesRouter);
+  api.use("/device-types", deviceTypesRouter);
   api.use("/buildings", buildingsRouter);
   api.use("/announcements", announcementsRouter);
   api.use("/announcement-templates", announcementTemplatesRouter);

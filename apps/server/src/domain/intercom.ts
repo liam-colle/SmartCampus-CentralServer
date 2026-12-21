@@ -2,14 +2,16 @@ import { ulid } from "@smartcampus/protocol";
 import { HttpError } from "../lib/errors.js";
 import { sniffAudio } from "../lib/audioSniff.js";
 import { louden } from "../lib/speechGain.js";
-import { prependChime, type ChimeId } from "../lib/chimes.js";
+import { prependChime } from "../lib/chimes.js";
 import { recordAudit } from "../lib/audit.js";
 import { AnnouncementModel } from "../models/announcement.js";
 import { config } from "../config.js";
 import { requireTts, ttsEngine } from "../infra/tts.js";
 import { AssetModel } from "../models/asset.js";
 import type { PublicUser } from "../models/user.js";
-import { storeAudioAsset } from "./assets.js";
+import { readFile } from "../infra/gridfs.js";
+import { ensureAudioAsset, storeAudioAsset } from "./assets.js";
+import { resolveChime, type ChimeChoice, type ChimeLevel, type ResolvedChime } from "./chimeSettings.js";
 import { enqueueCommand } from "./commands.js";
 import { requireTargetDevices, type Targets } from "./targeting.js";
 
@@ -23,17 +25,29 @@ export const AUDIO_COMMAND_TTL_SECONDS = 5 * 60;
 
 /** Plays a stored sound on the chosen devices. Offline devices only get it if they return within the TTL. */
 export async function broadcastAudio(
-  input: { assetId: string; title?: string; targets: Targets; /** Emergencies only: full volume, ignores quiet hours. */ urgent?: boolean; /** The emergency this is the read-out of (a test too): screens play it through their alarm. */ emergencyId?: string },
+  input: {
+    assetId: string;
+    title?: string;
+    targets: Targets;
+    chime?: ChimeChoice;
+    level?: ChimeLevel;
+    /** Emergencies only: full volume, ignores quiet hours. */
+    urgent?: boolean;
+    /** The emergency this is the read-out of (a test too): screens play it through their alarm. */
+    emergencyId?: string;
+  },
   actor: Actor,
 ) {
-  const asset = await AssetModel.findOne({ assetId: input.assetId });
-  if (!asset) throw new HttpError(404, "Asset not found");
+  const stored = await AssetModel.findOne({ assetId: input.assetId });
+  if (!stored) throw new HttpError(404, "Asset not found");
   const deviceIds = await requireTargetDevices(input.targets);
+  const chime = await resolveChime(input.chime, input.level);
+  const asset = chime ? await soundWithChime(stored, chime, actor) : stored;
 
   const announcement = await AnnouncementModel.create({
     announcementId: ulid(),
     kind: "audio",
-    title: input.title ?? asset.name,
+    title: input.title ?? stored.name,
     assetId: asset.assetId,
     targets: input.targets,
     deviceIds,
@@ -63,6 +77,16 @@ export async function broadcastAudio(
   return announcement;
 }
 
+/**
+ * A stored recording with a chime in front, kept as its own library sound. Joining needs the samples, so it works for
+ * 16-bit WAV recordings only: a compressed file would need a decoder on the server.
+ */
+async function soundWithChime(asset: InstanceType<typeof AssetModel>, chime: ResolvedChime, actor: Actor) {
+  const joined = prependChime(await readFile(asset.gridFsId), chime.id, chime.volume);
+  if (!joined) throw new HttpError(400, "A chime can only be added in front of a 16-bit WAV recording. Send this sound without a chime");
+  return ensureAudioAsset(joined, `${asset.name} (${chime.id})`.slice(0, 100), actor);
+}
+
 /** Longest text sent to the engine. Spoken announcements are short; this also bounds the cost of a request. */
 export const MAX_SPEECH_CHARS = 1000;
 
@@ -72,8 +96,10 @@ export interface SpeechInput {
   voice?: string;
   /** Pace, 1 being natural. */
   speed?: number;
-  /** A chime played before the voice (see `lib/chimes.ts`). Left out for none. */
-  chime?: ChimeId;
+  /** A chime played before the voice: a given sound, or "auto" for the one chosen for `level`. Left out for none. */
+  chime?: ChimeChoice;
+  /** How serious the announcement is. Sets the chime's volume, and the sound itself with "auto". */
+  level?: ChimeLevel;
   /** Brought to a forceful level (see `lib/speechGain.ts`): for emergency read-outs. */
   loud?: boolean;
   /** Set for the read-out of an emergency, so a screen can tell it from an ordinary announcement. */
@@ -103,25 +129,26 @@ function pickVoice(input: SpeechInput) {
  * The voice with its chime in front. An engine that does not return a 16-bit WAV when asked cannot be joined to a chime
  * without a decoder, so the voice goes out as it is: an announcement without its chime is better than none.
  */
-function withChime(spoken: Buffer, chime: ChimeId): Buffer {
-  const joined = prependChime(spoken, chime);
-  if (!joined) console.warn(`chime "${chime}" skipped: unknown chime, or the text-to-speech engine did not return a 16-bit WAV`);
+function withChime(spoken: Buffer, chime: ResolvedChime): Buffer {
+  const joined = prependChime(spoken, chime.id, chime.volume);
+  if (!joined) console.warn(`chime "${chime.id}" skipped: unknown chime, or the text-to-speech engine did not return a 16-bit WAV`);
   return joined ?? spoken;
 }
 
 /** Generates the audio for a text without storing or sending it: the pre-listening step. */
 export async function previewSpeech(input: SpeechInput): Promise<{ data: Buffer; mime: string }> {
   const { engine, voice } = pickVoice(input);
+  const chime = await resolveChime(input.chime, input.level);
   const spoken = await engine.synthesize({
     text: input.text,
     voice: voice.id,
     language: voice.language,
     ...(input.speed !== undefined && { speed: input.speed }),
-    ...((input.chime || input.loud) && { format: "wav" as const }),
+    ...((chime || input.loud) && { format: "wav" as const }),
   });
   // The voice is made louder before the chime goes in front of it, so the chime keeps its own level.
   const voiced = input.loud ? (louden(spoken) ?? spoken) : spoken;
-  const data = input.chime ? withChime(voiced, input.chime) : voiced;
+  const data = chime ? withChime(voiced, chime) : voiced;
   const format = sniffAudio(data);
   if (!format) throw new HttpError(502, "The text-to-speech engine returned something that is not audio");
   return { data, mime: format.mime };
