@@ -9,6 +9,7 @@ import { startScheduler } from "./jobs/scheduler.js";
 import { ttsEngine } from "./infra/tts.js";
 import { loadServerKey } from "./infra/serverKey.js";
 import { seedRoomStatuses } from "./domain/roomStatus.js";
+import { AccessEventModel } from "./models/accessEvent.js";
 import { DeviceModel } from "./models/device.js";
 import { migrateUsers } from "./migrate.js";
 import { seedAdmin } from "./seed.js";
@@ -23,6 +24,8 @@ await mongoose.connect(config.MONGO_URI);
 console.log("Connected to MongoDB");
 // Brings the device indexes in line with the schema (the enrollment flow changed their definition).
 await DeviceModel.syncIndexes();
+// Applies a changed retention period of the passage journal.
+await AccessEventModel.syncIndexes();
 await migrateUsers();
 await seedAdmin();
 await seedRoomStatuses();

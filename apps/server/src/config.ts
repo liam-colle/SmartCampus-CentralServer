@@ -79,6 +79,14 @@ const schema = z.object({
       }
     }, "unknown time zone"),
 
+  // Access control. How long a door may keep deciding from its signed copy of the rules when it cannot reach the server;
+  // after that it refuses every card. A withdrawn card keeps opening an offline door for at most this long.
+  ACCESS_CACHE_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+  // How long a granted card keeps the lock open.
+  ACCESS_UNLOCK_SECONDS: z.coerce.number().int().min(1).max(60).default(5),
+  // Passages are personal data: removed from the journal after this many days.
+  ACCESS_LOG_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(180),
+
   // Text-to-speech engine (any server speaking the OpenAI `/audio/speech` API, hosted or self-hosted).
   // Without TTS_URL the voice features answer 501 and the console hides them.
   TTS_URL: z.string().url().optional(),

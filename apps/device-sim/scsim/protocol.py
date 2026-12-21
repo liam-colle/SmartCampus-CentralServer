@@ -37,6 +37,7 @@ COMMAND_TYPES = {
     "emergency.set",
     "emergency.clear",
     "access.acl.sync",
+    "door.mode.set",
     "registration.mode.set",
 }
 

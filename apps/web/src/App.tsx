@@ -17,6 +17,7 @@ import { SectionPage } from "@/pages/SectionPage";
 import { SchedulesPage } from "@/pages/SchedulesPage";
 import { TemplatesPage } from "@/pages/TemplatesPage";
 import { AnnouncementsPage } from "@/pages/AnnouncementsPage";
+import { AccessPage } from "@/pages/AccessPage";
 import { ChimesPage } from "@/pages/ChimesPage";
 import { DeviceTypesPage } from "@/pages/DeviceTypesPage";
 import { BuildingsPage } from "@/pages/BuildingsPage";
@@ -56,6 +57,7 @@ export default function App() {
               <Route element={<ProtectedRoute roles={["admin", "operator"]} />}>
                 <Route path="/devices" element={<DevicesPage />} />
                 <Route path="/devices/:id" element={<DeviceDetailPage />} />
+                <Route path="/access" element={<AccessPage />} />
                 <Route path="/chimes" element={<ChimesPage />} />
                 <Route path="/device-types" element={<DeviceTypesPage />} />
                 <Route path="/emergency" element={<EmergencyPage />} />

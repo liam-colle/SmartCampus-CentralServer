@@ -69,7 +69,7 @@ export function ChimesPage() {
                     </TableCell>
                     <TableCell>
                       <Select aria-label={`Chime for ${label}`} value={chime} onChange={(e) => change(level, { chime: e.target.value })}>
-                        {level === "emergency" ? <option value="by-kind">A different one for each kind of emergency</option> : <option value="none">None</option>}
+                        {level === "emergency" ? <option value="by-kind">By kind of alert</option> : <option value="none">None</option>}
                         <ChimeOptions catalogue={catalogue.data} />
                       </Select>
                     </TableCell>

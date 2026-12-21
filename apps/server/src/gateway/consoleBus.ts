@@ -18,6 +18,7 @@ export interface ConsoleEvents {
   "room.status.changed": [event: { roomId: string; status: string }];
   "emergency.changed": [event: { emergencyId: string }];
   /** A card was collected while a reader was in registration mode. */
+  "access.passage": [event: { deviceId: string }];
   "registration.card": [event: { sessionId: string; deviceId: string; cardUid: string; outcome: string; ownerName?: string }];
 }
 

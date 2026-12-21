@@ -20,6 +20,8 @@ const STATE_COMMAND_TYPES: readonly CommandType[] = [
   "reservations.set",
   "audio.settings.set",
   "registration.mode.set",
+  "access.acl.sync",
+  "door.mode.set",
 ];
 
 /** An emergency start and its end replace one another: only the newest of the two is still true. */

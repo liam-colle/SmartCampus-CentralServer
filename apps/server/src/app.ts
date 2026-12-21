@@ -7,6 +7,7 @@ import { ZodError } from "zod";
 import { attachUser, enforceAdminTwoFactor, sameOriginGuard } from "./auth/middleware.js";
 import { config, isProd } from "./config.js";
 import { HttpError } from "./lib/errors.js";
+import { accessRouter } from "./routes/access.js";
 import { announcementTemplatesRouter } from "./routes/announcementTemplates.js";
 import { announcementsRouter } from "./routes/announcements.js";
 import { auditRouter } from "./routes/audit.js";
@@ -71,6 +72,7 @@ export function createApp(options: { serverPublicKey?: string } = {}) {
   api.use("/devices", devicesRouter);
   api.use("/device-types", deviceTypesRouter);
   api.use("/buildings", buildingsRouter);
+  api.use("/access", accessRouter);
   api.use("/announcements", announcementsRouter);
   api.use("/announcement-templates", announcementTemplatesRouter);
   api.use("/schedules", schedulesRouter);

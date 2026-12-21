@@ -1,3 +1,4 @@
+import { refreshAccessCaches } from "../domain/accessCache.js";
 import { notifyFacultyChanged } from "../domain/faculty.js";
 import { refreshEventAvailability, runDueIntegrations } from "../domain/integrations.js";
 import { refreshAllDoorReservations } from "../domain/reservations.js";
@@ -39,6 +40,8 @@ export function startScheduler() {
     guarded("refresh", async () => {
       await refreshAllDoorReservations();
       await notifyFacultyChanged();
+      // Renews the offline copy of the access rules before it expires.
+      await refreshAccessCaches();
     }),
     REFRESH_EVERY_MS,
   );

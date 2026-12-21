@@ -1,8 +1,10 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
-import { audioSettingsSet, displayConfig } from "@smartcampus/protocol";
+import { DOOR_MODES, audioSettingsSet, displayConfig } from "@smartcampus/protocol";
 import { z } from "zod";
 import { requireRole } from "../auth/middleware.js";
+import { refreshAccessCaches } from "../domain/accessCache.js";
+import { setDoorMode } from "../domain/doorMode.js";
 import { config } from "../config.js";
 import { enqueueCommand, recentCommands } from "../domain/commands.js";
 import { copyDisplayConfig, currentDisplayConfig, setDisplayConfig } from "../domain/displayConfig.js";
@@ -96,6 +98,7 @@ devicesRouter.post("/requests/:deviceId/approve", async (req, res) => {
   }
   const device = await approveRequest(String(req.params.deviceId), { ...input, room: input.room ?? undefined }, req.user!.role);
   if (device.room) await pushRoomToDevice(device.deviceId, String(device.room));
+  await refreshAccessCaches();
   await recordAudit(req.user!, "device.approve", { type: "device", id: device.deviceId }, { name: device.name });
   res.json(deviceDto(device, false));
 });
@@ -134,6 +137,15 @@ devicesRouter.patch("/:id", async (req, res) => {
   if (device.status === "active" && device.room && String(device.room) !== previousRoom) {
     await pushRoomToDevice(device.deviceId, String(device.room));
   }
+  // Another room means other access rules.
+  if (patch.room !== undefined) await refreshAccessCaches();
+  res.json(deviceDto(device, registry.isOnline(device.deviceId)));
+});
+
+/** Switches a door unit between showing its room and controlling access to it. */
+devicesRouter.put("/:id/mode", async (req, res) => {
+  const { mode } = z.object({ mode: z.enum(DOOR_MODES) }).parse(req.body);
+  const device = await setDoorMode(String(req.params.id), mode, req.user!);
   res.json(deviceDto(device, registry.isOnline(device.deviceId)));
 });
 

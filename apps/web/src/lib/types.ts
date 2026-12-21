@@ -95,6 +95,8 @@ export const DEVICE_TYPE_LABEL: Record<DeviceType, string> = {
 export interface Device {
   id: string;
   type: DeviceType;
+  capabilities: string[];
+  mode: DoorMode;
   name: string;
   status: "active" | "revoked" | "pending" | "denied";
   fingerprint: string;
@@ -599,4 +601,54 @@ export interface DeviceTypeInfo {
   enrollmentOpen: boolean;
   offlineAlertSeconds: number | null;
   deviceCount: number;
+}
+
+export type DoorMode = "display" | "access";
+
+export interface AccessRule {
+  id: string;
+  name: string;
+  room: string;
+  user: string | null;
+  group: Group | null;
+  days: number[];
+  from: string;
+  to: string;
+  validFrom: string | null;
+  validUntil: string | null;
+  enabled: boolean;
+  createdBy: string;
+}
+
+export const ACCESS_REASON_LABEL = {
+  granted: "Granted",
+  unknown_card: "Unknown card",
+  disabled: "Disabled account",
+  no_rule: "No rule at this time",
+  rate_limited: "Too many cards",
+  no_cache: "Offline without rules",
+  cache_expired: "Offline copy expired",
+  clock_invalid: "Door clock wrong",
+} as const;
+
+export interface AccessPassage {
+  id: string;
+  deviceId: string;
+  deviceName: string;
+  room: string | null;
+  cardUid: string;
+  userName: string | null;
+  granted: boolean;
+  reason: keyof typeof ACCESS_REASON_LABEL;
+  offline: boolean;
+  at: string;
+}
+
+export interface AccessPoint {
+  id: string;
+  name: string;
+  type: DeviceType;
+  room: string | null;
+  online: boolean;
+  cache: { issuedAt: string; expiresAt: string; cards: number; omittedCards: number } | null;
 }

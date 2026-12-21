@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ACCESS_LIMITS, ACCESS_REASONS, DOOR_MODES, cardUidValue } from "./access.js";
 import { PROTOCOL_VERSION } from "./constants.js";
 import { EMERGENCY_KINDS } from "./emergency.js";
 import { assetRef, wireScene, TILE_LIMITS } from "./screens.js";
@@ -315,21 +316,32 @@ export const emergencyClear = msg(
   }),
 );
 
+/**
+ * The rules a door keeps for the time it cannot reach the server: `document` is the JSON of an `accessDocument`
+ * (see access.ts), `signature` the server's signature over exactly those characters.
+ */
 export const accessAclSync = msg(
   "access.acl.sync",
+  z.object({ document: z.string().min(2).max(ACCESS_LIMITS.documentChars), signature: z.string().min(1).max(200) }),
+);
+
+/** What a door unit is used as. An access unit is always an access point and never receives this. */
+export const doorModeSet = msg("door.mode.set", z.object({ mode: z.enum(DOOR_MODES) }));
+
+/** Answer to an `event.badge` at an access point. Never queued: a door must not open for someone who has left. */
+export const accessResult = msg(
+  "access.result",
   z.object({
-    rules: z
-      .array(
-        z.object({
-          badgeUid: z.string().min(1).max(64),
-          zones: z.array(z.string().max(64)).max(64),
-          validFrom: z.number().int().optional(),
-          validUntil: z.number().int().optional(),
-        }),
-      )
-      .max(5000),
+    ref: z.string().regex(ULID_REGEX),
+    granted: z.boolean(),
+    reason: z.enum(ACCESS_REASONS),
+    name: z.string().max(100).optional(),
+    unlockSeconds: z.number().int().min(1).max(60),
   }),
 );
+
+/** The server has stored these offline passages: the door may forget them. */
+export const accessEventsAck = msg("access.events.ack", z.object({ ids: z.array(z.string().regex(ULID_REGEX)).max(ACCESS_LIMITS.eventsPerMessage) }));
 
 /** Live voice (a microphone announcement) is 16-bit little-endian mono PCM at this rate: enough for speech, light on the link. */
 export const LIVE_SAMPLE_RATE = 16_000;
@@ -476,7 +488,32 @@ export const stateReport = msg(
 /** `badgeUid` is the card's serial number as read. The server normalises it, so any hex notation is fine. */
 export const eventBadge = msg(
   "event.badge",
-  z.object({ badgeUid: z.string().min(1).max(64), at: z.number().int(), granted: z.boolean().optional() }),
+  z.object({
+    badgeUid: z.string().min(1).max(64),
+    at: z.number().int(),
+    granted: z.boolean().optional(),
+    /** At an access point, "menu" means the person asked for the terminal's menu: the card opens no door. */
+    intent: z.literal("menu").optional(),
+  }),
+);
+
+/** Passages a door decided on its own while the server was out of reach, kept until acknowledged. */
+export const accessEvents = msg(
+  "access.events",
+  z.object({
+    events: z
+      .array(
+        z.object({
+          id: z.string().regex(ULID_REGEX),
+          badgeUid: cardUidValue,
+          at: z.number().int().nonnegative(),
+          granted: z.boolean(),
+          reason: z.enum(ACCESS_REASONS),
+        }),
+      )
+      .min(1)
+      .max(ACCESS_LIMITS.eventsPerMessage),
+  }),
 );
 
 /**
@@ -531,6 +568,9 @@ export const serverMessage = z.discriminatedUnion("type", [
   emergencySet,
   emergencyClear,
   accessAclSync,
+  doorModeSet,
+  accessResult,
+  accessEventsAck,
   cardResult,
   maintenanceResult,
   registrationModeSet,
@@ -549,6 +589,7 @@ export const deviceMessage = z.discriminatedUnion("type", [
   nack,
   stateReport,
   eventBadge,
+  accessEvents,
   maintenanceAction,
   deviceLiveStart,
   deviceLiveChunk,
@@ -582,6 +623,7 @@ export const COMMAND_TYPES = [
   "emergency.set",
   "emergency.clear",
   "access.acl.sync",
+  "door.mode.set",
   "registration.mode.set",
 ] as const satisfies readonly ServerMessageType[];
 export type CommandType = (typeof COMMAND_TYPES)[number];
