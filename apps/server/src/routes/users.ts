@@ -8,6 +8,7 @@ import { resetByAdmin } from "../auth/twoFactor.js";
 import { HttpError } from "../lib/errors.js";
 import { escapeRegex, objectId, optionalText, pagination, passwordSchema } from "../lib/http.js";
 import { hashPassword } from "../lib/password.js";
+import { refreshAccessCaches } from "../domain/accessCache.js";
 import { assertCardFree, cardUidSchema } from "../domain/cards.js";
 import { notifyFacultyChanged } from "../domain/faculty.js";
 import { recordAudit } from "../lib/audit.js";
@@ -133,6 +134,8 @@ usersRouter.patch("/:id", async (req, res) => {
   if (password || patch.disabled) await revokeUserSessions(user._id);
   // Name, job title, service and disabled all change what Faculty screens list.
   if (user.service) await notifyFacultyChanged();
+  // Card, groups and disabled all decide who passes a door.
+  await refreshAccessCaches();
   res.json(userDto(user));
 });
 
@@ -154,6 +157,7 @@ usersRouter.delete("/:id", requireRole("admin"), async (req, res) => {
   await user.deleteOne();
   await revokeUserSessions(user._id);
   if (user.service) await notifyFacultyChanged();
+  await refreshAccessCaches();
   res.status(204).end();
 });
 

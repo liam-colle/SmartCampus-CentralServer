@@ -9,6 +9,8 @@ import {
   type DeviceMessage,
 } from "@smartcampus/protocol";
 import type { RawData, WebSocket } from "ws";
+import { refreshAccessOnConnect } from "../domain/accessCache.js";
+import { decideAccess, recordOfflinePassages } from "../domain/accessDecisions.js";
 import { decideCard } from "../domain/badges.js";
 import { announcer, closeGrant, runMaintenanceAction } from "../domain/maintenance.js";
 import { answerCall, dropCallsOf, hangUp, listPeers, relayCallAudio, startCall } from "../domain/calls.js";
@@ -91,6 +93,7 @@ export function handleDeviceSocket(ws: WebSocket, ip: string, opts: DeviceSocket
       await refreshFacultyOnConnect(connection.deviceId).catch((err) => log("warn", "faculty refresh failed", { deviceId: connection.deviceId, err: err instanceof Error ? err.message : String(err) }));
       // A device that joined after the default theme was set has not been told about it yet.
       await pushThemes([connection.deviceId]).catch((err) => log("warn", "theme push failed", { deviceId: connection.deviceId, err: err instanceof Error ? err.message : String(err) }));
+      await refreshAccessOnConnect(connection.deviceId).catch((err) => log("warn", "access rules push failed", { deviceId: connection.deviceId, err: err instanceof Error ? err.message : String(err) }));
       // Full desired state first, then the commands the device has not acknowledged.
       const pending = await pendingCommands(connection.deviceId);
       connection.send("session.ready", {
@@ -178,10 +181,13 @@ export function handleDeviceSocket(ws: WebSocket, ip: string, opts: DeviceSocket
         relayCallAudio(connection.deviceId, msg.payload.callId, Buffer.from(msg.payload.data, "base64"));
         break;
       case "event.badge":
-        // Door access rules arrive with M4. For now a card either opens the maintenance menu
-        // (admin/operator), is collected for enrolment (registration mode) or is just recognised.
         await answerBadge(connection, msg);
         break;
+      case "access.events": {
+        const ids = await recordOfflinePassages(connection.deviceId, msg.payload.events);
+        if (ids.length && connection.open) connection.send("access.events.ack", { ids });
+        break;
+      }
     }
   }
 
@@ -216,6 +222,13 @@ export function handleDeviceSocket(ws: WebSocket, ip: string, opts: DeviceSocket
   }
 
   async function answerBadge(connection: DeviceConnection, msg: Extract<DeviceMessage, { type: "event.badge" }>) {
+    // At an access point a card asks to pass, unless the person asked for the terminal's menu.
+    const passage = msg.payload.intent === "menu" ? null : await decideAccess(connection.deviceId, msg.payload.badgeUid);
+    if (passage) {
+      log("info", "access decision", { deviceId: connection.deviceId, reason: passage.reason });
+      if (connection.open) connection.send("access.result", { ref: msg.id, ...passage });
+      return;
+    }
     const decision = await decideCard(connection.deviceId, msg.payload.badgeUid);
     log("info", "badge event", { deviceId: connection.deviceId, outcome: decision.outcome });
     // Not queued on purpose: an answer that arrives after a reconnect is stale (see `card.result`).

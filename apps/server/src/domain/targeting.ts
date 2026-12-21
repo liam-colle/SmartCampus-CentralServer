@@ -1,3 +1,4 @@
+import { typesWith } from "@smartcampus/protocol";
 import { z } from "zod";
 import { DeviceModel } from "../models/device.js";
 import { RoomModel } from "../models/room.js";
@@ -16,8 +17,8 @@ export const targetsInput = z
 
 export type Targets = z.infer<typeof targetsInput>;
 
-/** Screens that can show or play an announcement. Access units have neither. */
-const ANNOUNCEMENT_DEVICE_TYPES = ["door", "display"];
+/** Devices that can show or play an announcement. */
+const ANNOUNCEMENT_DEVICE_TYPES = [...new Set([...typesWith("display"), ...typesWith("audio")])];
 
 /**
  * Resolves targets to the ids of active devices. Rooms matched by building or floor give their

@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { api, apiBlob } from "@/lib/api";
-import { languageName, type VoiceCatalogue } from "@/lib/types";
+import { ChimeOptions } from "@/components/ChimeOptions";
+import { playChime, type ChimeCatalogue, type ChimeMapping } from "@/lib/chimes";
+import { ANNOUNCE_PRIORITIES, PRIORITY_LABEL, languageName, type AnnouncePriority, type VoiceCatalogue } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
 
 /** Language, then voice: the choice of voice depends on the language, so the two selects are linked. */
@@ -42,48 +44,51 @@ export function VoicePicker({ catalogue, language, voice, onChange, idPrefix }: 
   );
 }
 
-/** The id of a chime, or "" for none. The list comes from the server. */
+/** The id of a chime, "auto" for the one chosen for the importance, or "" for none. The list comes from the server. */
 export type Chime = string;
 
-interface ChimeCatalogue {
-  groups: { id: string; label: string }[];
-  chimes: { id: string; group: string; label: string }[];
-}
-
 /** The chime played before a voice, with a button to hear it. The louder and rougher, the more serious. */
-export function ChimePicker({ value, onChange, idPrefix }: { value: Chime; onChange: (next: Chime) => void; idPrefix: string }) {
+export function ChimePicker({ value, level, onChange, idPrefix }: { value: Chime; level: AnnouncePriority; onChange: (next: Chime) => void; idPrefix: string }) {
   const catalogue = useFetch<ChimeCatalogue>("/intercom/chimes");
+  const mapping = useFetch<ChimeMapping>("/intercom/chime-settings");
   const [playing, setPlaying] = useState(false);
+  const forLevel = mapping.data?.[level];
+  const chosen = value === "auto" ? forLevel?.chime : value;
+  const audible = Boolean(chosen) && chosen !== "none";
+
   function listen() {
-    if (!value) return;
+    if (!audible || !chosen) return;
     setPlaying(true);
-    const audio = new Audio(`/api/intercom/chimes/${value}`);
-    audio.onended = () => setPlaying(false);
-    audio.onerror = () => setPlaying(false);
-    void audio.play().catch(() => setPlaying(false));
+    void playChime(chosen, forLevel?.volume).finally(() => setPlaying(false));
   }
+
   return (
     <div className="flex flex-wrap items-end gap-3">
       <Field label="Chime before the voice" htmlFor={`${idPrefix}-chime`}>
         <Select id={`${idPrefix}-chime`} value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="auto">The one for this importance</option>
           <option value="">None</option>
-          {catalogue.data?.groups.map((group) => (
-            <optgroup key={group.id} label={group.label}>
-              {catalogue.data!.chimes
-                .filter((c) => c.group === group.id)
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
-                ))}
-            </optgroup>
-          ))}
+          <ChimeOptions catalogue={catalogue.data} />
         </Select>
       </Field>
-      <Button type="button" variant="outline" disabled={!value || playing} onClick={listen} aria-label="Listen to the chime">
+      <Button type="button" variant="outline" disabled={!audible || playing} onClick={listen} aria-label="Listen to the chime">
         <Play /> {playing ? "Playing…" : "Listen"}
       </Button>
     </div>
+  );
+}
+
+export function ImportanceField({ value, onChange, idPrefix }: { value: AnnouncePriority; onChange: (next: AnnouncePriority) => void; idPrefix: string }) {
+  return (
+    <Field label="Importance" htmlFor={`${idPrefix}-importance`}>
+      <Select id={`${idPrefix}-importance`} value={value} onChange={(e) => onChange(e.target.value as AnnouncePriority)}>
+        {ANNOUNCE_PRIORITIES.map((p) => (
+          <option key={p} value={p}>
+            {PRIORITY_LABEL[p]}
+          </option>
+        ))}
+      </Select>
+    </Field>
   );
 }
 
@@ -92,7 +97,8 @@ export function VoiceAnnouncement({ onSent }: { onSent: () => void }) {
   const voices = useFetch<VoiceCatalogue>("/intercom/voices");
   const [text, setText] = useState("");
   const [choice, setChoice] = useState({ language: "", voice: "" });
-  const [chime, setChime] = useState<Chime>("");
+  const [chime, setChime] = useState<Chime>("auto");
+  const [level, setLevel] = useState<AnnouncePriority>("info");
   const [targets, setTargets] = useState<TargetState>(emptyTargetState());
   const [clipUrl, setClipUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState<"preview" | "send" | null>(null);
@@ -117,7 +123,7 @@ export function VoiceAnnouncement({ onSent }: { onSent: () => void }) {
     setBusy("preview");
     setError(null);
     try {
-      const blob = await apiBlob("/intercom/speech/preview", { text, voice: choice.voice, ...(chime && { chime }) });
+      const blob = await apiBlob("/intercom/speech/preview", { text, voice: choice.voice, level, ...(chime && { chime }) });
       setClipUrl(URL.createObjectURL(blob));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not generate the voice");
@@ -134,7 +140,7 @@ export function VoiceAnnouncement({ onSent }: { onSent: () => void }) {
     setError(null);
     setNotice(null);
     try {
-      await api("/intercom/speech", { body: { text, voice: choice.voice, ...(chime && { chime }), targets: chosen } });
+      await api("/intercom/speech", { body: { text, voice: choice.voice, level, ...(chime && { chime }), targets: chosen } });
       setNotice("Sent to the speakers.");
       onSent();
     } catch (err) {
@@ -191,8 +197,17 @@ export function VoiceAnnouncement({ onSent }: { onSent: () => void }) {
                 forget();
               }}
             />
+            <ImportanceField
+              idPrefix="v"
+              value={level}
+              onChange={(next) => {
+                setLevel(next);
+                forget();
+              }}
+            />
             <ChimePicker
               idPrefix="v"
+              level={level}
               value={chime}
               onChange={(next) => {
                 setChime(next);

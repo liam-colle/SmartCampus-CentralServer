@@ -37,6 +37,12 @@ export async function storeAudioAsset(data: Buffer, name: string, actor: Actor) 
   return asset;
 }
 
+/** A sound the server composed itself (a chime): kept once, however many times it is played. */
+export async function ensureAudioAsset(data: Buffer, name: string, actor: Actor) {
+  const sha256 = createHash("sha256").update(data).digest("hex");
+  return (await AssetModel.findOne({ kind: "audio", sha256 })) ?? storeAudioAsset(data, name, actor);
+}
+
 /** Same as `storeAudioAsset` for the content library: an image or a video, judged by its bytes. */
 export async function storeMediaAsset(data: Buffer, name: string, actor: Actor, folder = "") {
   if (data.length === 0) throw new HttpError(400, "The file is empty");

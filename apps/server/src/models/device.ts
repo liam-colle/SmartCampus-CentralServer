@@ -1,7 +1,7 @@
+import { DEVICE_TYPES, DOOR_MODES, deviceTypeSpec, type DeviceType } from "@smartcampus/protocol";
 import { Schema, model, type HydratedDocument, type InferSchemaType } from "mongoose";
 
-export const DEVICE_TYPES = ["door", "display", "access"] as const;
-export type DeviceType = (typeof DEVICE_TYPES)[number];
+export { DEVICE_TYPES, type DeviceType };
 
 /**
  * pending: connection request waiting for an admin. active: may connect. denied: request refused.
@@ -25,6 +25,12 @@ const deviceSchema = new Schema(
     requestUserAgent: { type: String },
     room: { type: Schema.Types.ObjectId, ref: "Room" },
     groups: { type: [String], default: [] },
+    // Door units only: showing the room, or controlling access to it.
+    mode: { type: String, enum: DOOR_MODES, default: "display", required: true },
+    // The offline copy of the access rules last sent to an access point.
+    accessCache: {
+      type: new Schema({ hash: String, issuedAt: Date, expiresAt: Date, cards: Number, omittedCards: Number }, { _id: false }),
+    },
     // Digital twin: what the admin wants vs what the device last reported.
     desired: { type: Schema.Types.Mixed, default: {} },
     reported: { type: Schema.Types.Mixed, default: {} },
@@ -46,6 +52,8 @@ export const DeviceModel = model("Device", deviceSchema);
 export const deviceDto = (d: DeviceDoc, online: boolean) => ({
   id: d.deviceId,
   type: d.type,
+  capabilities: deviceTypeSpec(d.type as DeviceType).capabilities,
+  mode: d.mode,
   name: d.name,
   status: d.status,
   fingerprint: d.fingerprint,

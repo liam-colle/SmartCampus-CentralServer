@@ -23,4 +23,11 @@ export function saveFile(filename: string, data: Buffer): Promise<ObjectId> {
 
 export const openFile = (id: ObjectId) => bucket().openDownloadStream(id);
 
+/** The whole file in memory: for the few cases that rework a sound, which the upload limit keeps small. */
+export async function readFile(id: ObjectId): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of openFile(id)) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks);
+}
+
 export const deleteFile = (id: ObjectId) => bucket().delete(id);
