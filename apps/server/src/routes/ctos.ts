@@ -1,7 +1,13 @@
-import { CTOS_SCREEN_KINDS, CTOS_SCREEN_LIMITS, DEVICE_RESTART_MODES, DOOR_MODES, EMERGENCY_KINDS, END_NOTICE_SECONDS, hasCapability, ctosStroke, ulid } from "@smartcampus/protocol";
-import { Router, type NextFunction, type Request, type Response } from "express";
+import { ANNOUNCE_PRIORITIES, CTOS_ALARMS, CTOS_FRAME_MAX_BASE64, ctosHeader, ctosMedia, CTOS_SCREEN_KINDS, CTOS_SCREEN_LIMITS, DEVICE_RESTART_MODES, DOOR_MODES, EMERGENCY_KINDS, END_NOTICE_SECONDS, hasCapability, ctosStroke, ulid } from "@smartcampus/protocol";
+import express, { Router, type NextFunction, type Request, type Response } from "express";
+import { config } from "../config.js";
+import { waitForSignals } from "../domain/ctosSignals.js";
+import { storeMediaAsset } from "../domain/assets.js";
 import { z } from "zod";
 import { actorOfLink, authenticateCtosLink, isCtosEnabled, type AuthenticatedLink } from "../domain/ctosLink.js";
+import { cancelAnnouncement, createAnnouncement } from "../domain/announcements.js";
+import { ensureAudioAsset } from "../domain/assets.js";
+import { AUDIO_COMMAND_TTL_SECONDS } from "../domain/intercom.js";
 import { ctosState } from "../domain/ctosState.js";
 import { enqueueCommand } from "../domain/commands.js";
 import { setDoorMode } from "../domain/doorMode.js";
@@ -80,6 +86,11 @@ ctosRouter.put("/devices/:id/door-mode", async (req, res) => {
 const screenInput = z.object({
   tab: z.string().trim().min(1).max(CTOS_SCREEN_LIMITS.tab),
   kind: z.enum(CTOS_SCREEN_KINDS).default("canvas"),
+  alarm: z.enum(CTOS_ALARMS).optional(),
+  alarmVolume: z.number().int().min(0).max(100).optional(),
+  header: ctosHeader.optional(),
+  fullscreen: z.boolean().optional(),
+  media: ctosMedia.optional(),
   title: z.string().trim().max(CTOS_SCREEN_LIMITS.title).optional(),
   lines: z.array(z.string().trim().max(CTOS_SCREEN_LIMITS.line)).max(CTOS_SCREEN_LIMITS.lines).default([]),
   strokes: z.array(ctosStroke).max(CTOS_SCREEN_LIMITS.strokesPerScreen).default([]),
@@ -148,4 +159,95 @@ ctosRouter.post("/emergencies/:id/clear", async (req, res) => {
     .parse(req.body ?? {});
   await clearEmergency(String(req.params.id), actor(req, input.person), { message: input.message, noticeSeconds: input.noticeSeconds, speak: false });
   res.status(204).end();
+});
+
+/** Some 3 MB of sound, about 90 seconds of 16 kHz speech: far more than a sentence. */
+const MAX_ANNOUNCEMENT_AUDIO_BASE64 = 4_000_000;
+
+const announcementInput = z.object({
+  title: z.string().trim().max(200).optional(),
+  text: z.string().trim().min(1).max(2000),
+  priority: z.enum(ANNOUNCE_PRIORITIES).default("important"),
+  /** Sounds the chime of the priority on every speaker, the way an announcement of the console does. */
+  chime: z.boolean().default(true),
+  /** The announcement spoken, as a WAV file in base64 (ctOS made it with its own voice, chime included). It is played on every speaker. */
+  audio: z.string().max(MAX_ANNOUNCEMENT_AUDIO_BASE64).optional(),
+  expiresInSeconds: z.number().int().min(10).max(86_400).default(300),
+  person,
+}).strict();
+
+/** Takes an announcement of ctOS off the screens at once, for a warning that no longer holds. Gone or already ended is not an error. */
+ctosRouter.delete("/announcements/:id", async (req, res) => {
+  const who = typeof req.query.person === "string" ? req.query.person.slice(0, 80) : undefined;
+  await cancelAnnouncement(String(req.params.id), actor(req, who)).catch((error) => {
+    if (!(error instanceof HttpError && error.status === 404)) throw error;
+  });
+  res.status(204).end();
+});
+
+/** An announcement on every screen and speaker of the campus, for what ctOS has to say: a warning before an emergency, or the emergency itself. */
+ctosRouter.post("/announcements", async (req, res) => {
+  const { person: who, expiresInSeconds, audio, ...input } = announcementInput.parse(req.body);
+  const by = actor(req, who);
+  // Spoken audio brings its own chime, so the chime of this server is not played over it.
+  const announcement = await createAnnouncement({ ...input, chime: audio ? false : input.chime, targets: { all: true }, expiresAt: new Date(Date.now() + expiresInSeconds * 1000) }, by);
+  if (audio) {
+    const data = Buffer.from(audio, "base64");
+    const asset = await ensureAudioAsset(data, `ctOS: ${input.title ?? "announcement"}`, by);
+    // Urgent only for an emergency: a warning obeys the quiet hours of each device, an emergency is heard whatever they say.
+    const payload = { announcementId: announcement.announcementId, ...(input.title && { title: input.title }), assetId: asset.assetId, sha256: asset.sha256, size: asset.size, urgent: input.priority === "urgent" };
+    for (const deviceId of announcement.deviceIds) await enqueueCommand(deviceId, "audio.play", payload, AUDIO_COMMAND_TTL_SECONDS);
+  }
+  res.status(201).json({ announcementId: announcement.announcementId });
+});
+
+/**
+ * The next picture of the live screens (a camera, a robot, somebody's screen), for many screens at once. Never queued: a late
+ * picture is worthless. A screen that is offline, or no longer shows that screen, is skipped without an error.
+ */
+const framesInput = z.object({
+  frames: z.array(z.object({
+    deviceId: z.string().min(1).max(40),
+    screenId: z.string().min(1).max(64),
+    data: z.string().max(CTOS_FRAME_MAX_BASE64),
+  })).min(1).max(200),
+}).strict();
+
+ctosRouter.post("/frames", (req, res) => {
+  const { frames } = framesInput.parse(req.body);
+  let sent = 0;
+  for (const frame of frames) {
+    const connection = registry.get(frame.deviceId);
+    if (!connection) continue;
+    connection.send("ctos.screen.frame", { screenId: frame.screenId, data: frame.data });
+    sent++;
+  }
+  res.json({ sent });
+});
+
+/** A picture or a video for a ctOS screen. Judged by its bytes, kept in the library under the folder of ctOS. */
+ctosRouter.post("/media", express.raw({ type: () => true, limit: `${config.MAX_MEDIA_MB}mb` }), async (req, res) => {
+  const name = typeof req.query.name === "string" ? req.query.name.slice(0, 120) : "ctOS media";
+  const asset = await storeMediaAsset(Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), `ctOS: ${name}`, actor(req, typeof req.query.person === "string" ? req.query.person.slice(0, 80) : undefined), "ctOS");
+  res.status(201).json({ assetId: asset.assetId, sha256: asset.sha256, size: asset.size, mime: asset.mime });
+});
+
+/** ctOS offers a WebRTC data channel to a live screen. The offer goes to the screen at once and is never queued. */
+ctosRouter.post("/signal/offer", (req, res) => {
+  const input = z.object({ deviceId: z.string().min(1).max(40), castId: z.string().min(1).max(64), screenId: z.string().min(1).max(64), sdp: z.string().min(1).max(16_000) }).strict().parse(req.body);
+  const connection = registry.get(input.deviceId);
+  if (connection) connection.send("ctos.rtc.offer", { castId: input.castId, screenId: input.screenId, sdp: input.sdp });
+  res.json({ sent: Boolean(connection) });
+});
+
+ctosRouter.post("/signal/close", (req, res) => {
+  const input = z.object({ deviceId: z.string().min(1).max(40), castId: z.string().min(1).max(64) }).strict().parse(req.body);
+  registry.get(input.deviceId)?.send("ctos.rtc.close", { castId: input.castId });
+  res.json({ sent: true });
+});
+
+/** What screens answered. Held up to `wait` seconds when there is nothing yet, so ctOS hears an answer within a moment. */
+ctosRouter.get("/signals", async (req, res) => {
+  const wait = Math.min(Math.max(Number(req.query.wait) || 0, 0), 25);
+  res.json({ signals: await waitForSignals(wait * 1000) });
 });

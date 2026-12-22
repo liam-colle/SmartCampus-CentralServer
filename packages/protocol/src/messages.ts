@@ -333,7 +333,34 @@ export const ctosStroke = z.object({
 });
 export type CtosStroke = z.infer<typeof ctosStroke>;
 
-export const CTOS_SCREEN_KINDS = ["canvas", "text", "emergency"] as const;
+export const CTOS_SCREEN_KINDS = ["canvas", "text", "emergency", "image", "video", "live", "navigation"] as const;
+
+/** The largest picture of a live screen: base64 of a JPEG that fits one frame of the channel (64 KB) with room for the envelope. */
+export const CTOS_FRAME_MAX_BASE64 = 44_000;
+
+/** Who or what a pop-up screen is showing, drawn in its upper left corner: the name, a line of information and where it is on the map. */
+export const ctosHeader = z.object({
+  name: z.string().trim().min(1).max(80),
+  info: z.string().trim().max(160).optional(),
+  location: z.string().trim().max(120).optional(),
+});
+export type CtosHeader = z.infer<typeof ctosHeader>;
+
+/** A picture or a video the screen downloads over signed HTTPS and checks against the hash, like any other file. */
+export const ctosMedia = z.object({
+  assetId: z.string().min(1).max(64),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  size: z.number().int().positive(),
+  mime: z.string().max(60),
+});
+export type CtosMedia = z.infer<typeof ctosMedia>;
+
+/**
+ * The alarm a ctOS screen sounds for as long as it is open: `notice` is a soft warning, `shutdown` is the isolation of the AI
+ * network of ctOS, `lockdown` is its central lockdown. The device plays one of its own campus alarm loops for it, so nothing is
+ * downloaded and it works with the network down.
+ */
+export const CTOS_ALARMS = ["notice", "shutdown", "lockdown"] as const;
 
 /** Replaces the whole ctOS screen of the device. `kind: "canvas"` is a blank page for an AI to draw on. */
 export const ctosScreenSet = msg(
@@ -344,6 +371,13 @@ export const ctosScreenSet = msg(
     /** The name of the tab, shown at the top right outside the box. */
     tab: z.string().trim().min(1).max(CTOS_SCREEN_LIMITS.tab),
     kind: z.enum(CTOS_SCREEN_KINDS),
+    header: ctosHeader.optional(),
+    /** The pop-up fills the whole screen instead of the boxed panel over the board. */
+    fullscreen: z.boolean().optional(),
+    media: ctosMedia.optional(),
+    alarm: z.enum(CTOS_ALARMS).optional(),
+    /** How loud the alarm is, as a share of the loudest the device plays (0 to 100). Without it the device uses its own default. Set by ctOS for each kind of device, so a level changes without a new app. */
+    alarmVolume: z.number().int().min(0).max(100).optional(),
     title: z.string().trim().max(CTOS_SCREEN_LIMITS.title).optional(),
     lines: z.array(z.string().trim().max(CTOS_SCREEN_LIMITS.line)).max(CTOS_SCREEN_LIMITS.lines).default([]),
     strokes: z.array(ctosStroke).max(CTOS_SCREEN_LIMITS.strokesPerScreen).default([]),
@@ -351,6 +385,24 @@ export const ctosScreenSet = msg(
     expiresAt: z.number().int().nonnegative().optional(),
   }),
 );
+
+/**
+ * The next picture of a `live` screen (a camera, a robot or somebody's screen). Never queued: a picture that arrives late is
+ * worthless, so a screen that is offline simply misses it. `data` is a base64 JPEG.
+ */
+export const ctosScreenFrame = msg("ctos.screen.frame", z.object({ screenId: z.string().min(1).max(64), data: z.string().max(CTOS_FRAME_MAX_BASE64).regex(/^[A-Za-z0-9+/]*={0,2}$/) }));
+
+/**
+ * WebRTC to a live screen. ctOS offers a data channel that carries the pictures straight to the screen over UDP, with no
+ * relay: the two sides check each other's DTLS fingerprint, which travels only over the authenticated links. None of these
+ * is queued: a screen that is offline just gets the pictures as frames.
+ */
+const rtcSdp = z.string().min(1).max(16_000);
+export const ctosRtcOffer = msg("ctos.rtc.offer", z.object({ castId: z.string().min(1).max(64), screenId: z.string().min(1).max(64), sdp: rtcSdp }));
+export const ctosRtcClose = msg("ctos.rtc.close", z.object({ castId: z.string().min(1).max(64) }));
+/** The screen's answer, or its reason for not taking part. */
+export const deviceRtcAnswer = msg("ctos.rtc.answer", z.object({ castId: z.string().min(1).max(64), sdp: rtcSdp }));
+export const deviceRtcFailed = msg("ctos.rtc.failed", z.object({ castId: z.string().min(1).max(64), reason: z.string().max(200) }));
 
 /** More strokes on the screen that has this id. Ignored for another id. */
 export const ctosScreenDraw = msg(
@@ -625,6 +677,9 @@ export const serverMessage = z.discriminatedUnion("type", [
   emergencySet,
   emergencyClear,
   ctosScreenSet,
+  ctosScreenFrame,
+  ctosRtcOffer,
+  ctosRtcClose,
   ctosScreenDraw,
   ctosScreenClear,
   deviceRestart,
@@ -660,6 +715,8 @@ export const deviceMessage = z.discriminatedUnion("type", [
   callAnswer,
   callHangup,
   deviceCallAudio,
+  deviceRtcAnswer,
+  deviceRtcFailed,
 ]);
 
 export type ServerMessage = z.infer<typeof serverMessage>;

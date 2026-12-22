@@ -55,6 +55,11 @@ export function createApp(options: { serverPublicKey?: string } = {}) {
       },
     }),
   );
+  // A spoken announcement of ctOS carries its audio in the body, a few hundred kilobytes, so its route alone may take more. It is
+  // read here, before the general limit, which only checks a body that was not read yet.
+  app.use("/api/ctos/announcements", express.json({ limit: "6mb" }));
+  // Pictures of the live screens come in batches, one for each screen that shows the same camera.
+  app.use("/api/ctos/frames", express.json({ limit: "8mb" }));
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());
 

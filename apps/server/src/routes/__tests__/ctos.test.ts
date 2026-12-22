@@ -73,6 +73,93 @@ describe("ctOS link", () => {
     expect(device).toMatchObject({ type: "display", online: false, canShowScreens: true, ctosScreen: null });
   });
 
+  it("opens a live screen with a header, and sends it pictures that are never queued", async () => {
+    const { identity, deviceId } = await h.enrollDevice({ type: "display" });
+    const dev = h.connectDevice(deviceId, identity);
+    await dev.ready;
+    const opened = await call(token, "PUT", `/ctos/devices/${deviceId}/screen`, { tab: "Entrance camera", kind: "live", header: { name: "Entrance camera", info: "RTSP, 1080p", location: "Level 0, Hall" } });
+    expect(opened.status).toBe(201);
+    expect((await dev.next("ctos.screen.set")).payload).toMatchObject({ kind: "live", header: { name: "Entrance camera", location: "Level 0, Hall" } });
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46]).toString("base64");
+    const sent = await call(token, "POST", "/ctos/frames", { frames: [{ deviceId, screenId: opened.body.screenId, data: jpeg }, { deviceId: "nobody-here", screenId: "x", data: jpeg }] });
+    expect(sent.body).toEqual({ sent: 1 });
+    expect((await dev.next("ctos.screen.frame")).payload).toMatchObject({ screenId: opened.body.screenId, data: jpeg });
+    expect((await call(token, "POST", "/ctos/frames", { frames: [{ deviceId, screenId: "x", data: "A".repeat(50_000) }] })).status).toBe(400);
+  });
+
+  it("carries a WebRTC offer to a screen and its answer back to ctOS, and never queues either", async () => {
+    const { identity, deviceId } = await h.enrollDevice({ type: "display" });
+    const dev = h.connectDevice(deviceId, identity);
+    await dev.ready;
+    const offered = await call(token, "POST", "/ctos/signal/offer", { deviceId, castId: "cast-1", screenId: "S1", sdp: "v=0 offer" });
+    expect(offered.body).toEqual({ sent: true });
+    expect((await dev.next("ctos.rtc.offer")).payload).toEqual({ castId: "cast-1", screenId: "S1", sdp: "v=0 offer" });
+    dev.send("ctos.rtc.answer", { castId: "cast-1", sdp: "v=0 answer" });
+    dev.send("ctos.rtc.failed", { castId: "cast-2", reason: "no WebRTC here" });
+    const first = await call(token, "GET", "/ctos/signals?wait=3");
+    expect(first.body.signals).toEqual(expect.arrayContaining([{ deviceId, castId: "cast-1", kind: "answer", sdp: "v=0 answer" }]));
+    const rest = first.body.signals.length === 2 ? first : await call(token, "GET", "/ctos/signals?wait=3");
+    expect([...first.body.signals, ...(rest === first ? [] : rest.body.signals)]).toContainEqual({ deviceId, castId: "cast-2", kind: "failed", reason: "no WebRTC here" });
+    // a screen that is not connected is told so, and nothing is kept for it
+    expect((await call(token, "POST", "/ctos/signal/offer", { deviceId: "nobody-here", castId: "c", screenId: "S", sdp: "x" })).body).toEqual({ sent: false });
+    expect((await call(token, "POST", "/ctos/signal/offer", { deviceId, castId: "c", screenId: "S", sdp: "x".repeat(17_000) })).status).toBe(400);
+  });
+
+  it("stores a picture for a ctOS screen and lets the screen it was sent to download it", async () => {
+    const png = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d7a9d70000000049454e44ae426082", "hex");
+    const res = await fetch(`${h.origin}/api/ctos/media?name=plan.png`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "image/png" }, body: png });
+    expect(res.status).toBe(201);
+    const media = await res.json();
+    expect(media).toMatchObject({ size: png.length, mime: "image/png" });
+    const { identity, deviceId } = await h.enrollDevice({ type: "display" });
+    const dev = h.connectDevice(deviceId, identity);
+    await dev.ready;
+    expect((await call(token, "PUT", `/ctos/devices/${deviceId}/screen`, { tab: "Plan", kind: "image", media })).status).toBe(201);
+    expect((await dev.next("ctos.screen.set")).payload).toMatchObject({ kind: "image", media: { assetId: media.assetId } });
+    const nonsense = await fetch(`${h.origin}/api/ctos/media`, { method: "POST", headers: { authorization: `Bearer ${token}`, "content-type": "application/octet-stream" }, body: Buffer.from("not a picture") });
+    expect(nonsense.status).toBe(415);
+  });
+
+  it("passes the alarm of a ctOS screen to the device, and refuses one it does not know", async () => {
+    const { identity, deviceId } = await h.enrollDevice({ type: "display" });
+    const dev = h.connectDevice(deviceId, identity);
+    await dev.ready;
+    expect((await call(token, "PUT", `/ctos/devices/${deviceId}/screen`, { tab: "ctOS EMERGENCY", kind: "emergency", alarm: "siren" })).status).toBe(400);
+    expect((await call(token, "PUT", `/ctos/devices/${deviceId}/screen`, { tab: "ctOS EMERGENCY", kind: "emergency", alarm: "lockdown", title: "LOCKDOWN" })).status).toBe(201);
+    expect((await dev.next("ctos.screen.set")).payload).toMatchObject({ alarm: "lockdown", kind: "emergency" });
+    expect((await call(token, "PUT", `/ctos/devices/${deviceId}/screen`, { tab: "ctOS EMERGENCY", kind: "emergency", alarm: "lockdown", alarmVolume: 35 })).status).toBe(201);
+    expect((await dev.next("ctos.screen.set")).payload).toMatchObject({ alarmVolume: 35 });
+    expect((await call(token, "PUT", `/ctos/devices/${deviceId}/screen`, { tab: "x", kind: "emergency", alarm: "lockdown", alarmVolume: 140 })).status).toBe(400);
+  });
+
+  it("plays the spoken announcement of ctOS on the speakers, over no chime of its own", async () => {
+    const { identity, deviceId } = await h.enrollDevice({ type: "display" });
+    const dev = h.connectDevice(deviceId, identity);
+    await dev.ready;
+    const wav = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WAVEfmt "), Buffer.alloc(64)]).toString("base64");
+    const made = await call(token, "POST", "/ctos/announcements", { title: "EMERGENCY", text: "Isolated.", priority: "urgent", audio: wav, person: "Ada" });
+    expect(made.status).toBe(201);
+    const spoken = await dev.next("audio.play");
+    expect(spoken.payload).toMatchObject({ announcementId: made.body.announcementId, urgent: true });
+    expect(spoken.payload.assetId).toBeTruthy();
+    // A sentence in the voice of ctOS is a few hundred kilobytes: it must not be refused by the general limit of the API.
+    const long = Buffer.concat([Buffer.from("RIFF"), Buffer.alloc(4), Buffer.from("WAVEfmt "), Buffer.alloc(400_000)]).toString("base64");
+    expect((await call(token, "POST", "/ctos/announcements", { text: "Long.", audio: long })).status).toBe(201);
+    expect((await call(token, "POST", "/ctos/announcements", { text: "x", audio: "not audio at all, but base64-ish AAAA" })).status).toBeGreaterThanOrEqual(400);
+  });
+
+  it("announces for ctOS on the screens of the campus, with the priority and the name of the person", async () => {
+    await h.enrollDevice({ type: "display" });
+    const made = await call(token, "POST", "/ctos/announcements", { title: "ctOS", text: "Warning. An emergency procedure is being prepared.", priority: "important", person: "Ada" });
+    expect(made.status).toBe(201);
+    expect(made.body.announcementId).toBeTruthy();
+    expect((await call(token, "DELETE", `/ctos/announcements/${made.body.announcementId}?person=Ada`)).status).toBe(204);
+    // Taking back what is already gone is not an error: a warning may have run out before ctOS withdraws it.
+    expect((await call(token, "DELETE", `/ctos/announcements/${made.body.announcementId}`)).status).toBe(204);
+    expect((await call(token, "POST", "/ctos/announcements", { text: "" })).status).toBe(400);
+    expect((await call(token, "POST", "/ctos/announcements", { text: "x", priority: "panic" })).status).toBe(400);
+  });
+
   it("opens a ctOS screen on a device, lets an AI draw on it and closes it", async () => {
     const { identity, deviceId } = await h.enrollDevice({ type: "display" });
     const dev = h.connectDevice(deviceId, identity);
