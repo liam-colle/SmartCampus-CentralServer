@@ -85,8 +85,9 @@ async function consumeConfirmation(input: EmergencyInput, actor: Actor): Promise
  * screen that reconnects after its command expired still sounds the alarm. A screen shows one
  * emergency at a time: a newer one replaces an older one.
  */
-export async function triggerEmergency(input: EmergencyInput, actor: Actor) {
-  if (!input.testMode) await consumeConfirmation(input, actor);
+export async function triggerEmergency(input: EmergencyInput, actor: Actor, options: { confirmed?: boolean } = {}) {
+  // `confirmed` is for the ctOS link only: ctOS asked for the security key of an administrator before it called.
+  if (!input.testMode && !options.confirmed) await consumeConfirmation(input, actor);
   const deviceIds = await requireTargetDevices(input.targets);
   const info = EMERGENCY_CATALOGUE[input.kind];
 

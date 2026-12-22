@@ -1,9 +1,9 @@
-import { isCommandType, parseServerMessage, buildMessage, ulid, type CommandType } from "@smartcampus/protocol";
+import { CTOS_SCREEN_LIMITS, isCommandType, parseServerMessage, buildMessage, ulid, type CommandType } from "@smartcampus/protocol";
 import { HttpError } from "../lib/errors.js";
 import { registry } from "../gateway/registry.js";
 import { CommandModel } from "../models/command.js";
 import { DeviceModel } from "../models/device.js";
-import { patchDesired } from "./devices.js";
+import { desiredState, patchDesired } from "./devices.js";
 
 const DEFAULT_TTL_SECONDS = 3600;
 
@@ -27,6 +27,9 @@ const STATE_COMMAND_TYPES: readonly CommandType[] = [
 /** An emergency start and its end replace one another: only the newest of the two is still true. */
 const EMERGENCY_COMMAND_TYPES: readonly CommandType[] = ["emergency.set", "emergency.clear"];
 
+/** A ctOS screen and what is drawn on it: a new screen or its end replaces the older ones, a stroke only adds to them. */
+const CTOS_SCREEN_COMMAND_TYPES: readonly CommandType[] = ["ctos.screen.set", "ctos.screen.draw", "ctos.screen.clear"];
+
 /**
  * Queues a command for a device (outbox) and delivers it right away if the device is online.
  * Offline devices get it on reconnection, as long as it has not expired.
@@ -46,9 +49,11 @@ export async function enqueueCommand(
 
   const replaced = (EMERGENCY_COMMAND_TYPES as readonly string[]).includes(type)
     ? EMERGENCY_COMMAND_TYPES
-    : (STATE_COMMAND_TYPES as readonly string[]).includes(type)
-      ? [type]
-      : [];
+    : type === "ctos.screen.set" || type === "ctos.screen.clear"
+      ? CTOS_SCREEN_COMMAND_TYPES
+      : (STATE_COMMAND_TYPES as readonly string[]).includes(type)
+        ? [type]
+        : [];
   if (replaced.length) {
     // Why: a device that was offline for an hour should not replay forty status flips, only the last.
     await CommandModel.updateMany({ deviceId, type: { $in: replaced }, status: { $in: ["pending", "sent"] } }, { $set: { status: "superseded" } });
@@ -79,6 +84,18 @@ async function updateDesiredFor(deviceId: string, type: CommandType, payload: Re
   else if (type === "registration.mode.set") await patchDesired(deviceId, { registration: payload.active ? payload : null });
   else if (type === "emergency.set") await patchDesired(deviceId, { emergency: payload });
   else if (type === "emergency.clear") await patchDesired(deviceId, { emergency: null });
+  else if (type === "ctos.screen.set") await patchDesired(deviceId, { ctosScreen: payload });
+  else if (type === "ctos.screen.clear") await patchDesired(deviceId, { ctosScreen: null });
+  else if (type === "ctos.screen.draw") await drawOnDesired(deviceId, payload);
+}
+
+/** Strokes are part of the twin too, so a screen that reconnects gets the drawing and not a blank page. */
+async function drawOnDesired(deviceId: string, payload: Record<string, unknown>) {
+  const current = (await desiredState(deviceId)).ctosScreen as { screenId?: string; strokes?: unknown[] } | null | undefined;
+  if (!current || current.screenId !== payload.screenId) return;
+  const added = (payload.strokes as unknown[]) ?? [];
+  const strokes = [...(payload.clear ? [] : (current.strokes ?? [])), ...added].slice(-CTOS_SCREEN_LIMITS.strokesPerScreen);
+  await patchDesired(deviceId, { ctosScreen: { ...current, strokes } });
 }
 
 /** Unacknowledged, unexpired commands in creation order: what a (re)connecting device must receive. */

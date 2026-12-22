@@ -323,6 +323,21 @@ Other applications use the same API as the console, with `Authorization: Bearer 
   A key is limited to 300 calls a minute. Changes made with a key appear in the audit log as `API key: <name>`.
 - A request with a key that is wrong, expired or revoked always gets the same `401 invalid_api_key`; a key never falls back to a cookie.
 
+## ctOS link
+
+ctOS (the robot and people platform) can read this campus, manage its devices and show its own screens on them. It uses a
+dedicated link, not an API key. The integration is off until an admin turns it on (console: Administration, ctOS; each of turning it on and making a link asks for an authenticator code), and while it is off `/api/ctos/*` answers 503. An admin makes the link there (`POST /api/ctos-link`, session only, no API key); the token
+(`sctl_...`) is shown once and is pasted in the ctOS console (ctZNOS, Campus, Link a campus), or set as `SMARTCAMPUS_LINK_TOKEN` in the ctOS environment. ctOS polls `GET /api/ctos/state`;
+nothing here calls ctOS. The link reaches `/api/ctos/*` only, and can be revoked with `DELETE /api/ctos-link/:id`.
+
+- Through it ctOS may restart a device (`app` always, `system` where the agent has `REBOOT_COMMAND`), set room status and door
+  mode, and open a ctOS screen: a page with a tab name, drawn on by an AI or showing a ctOS emergency. It sits in a 22% margin frame
+  on Faculty screens and fills a door unit. Messages: `ctos.screen.set|draw|clear`, `device.restart`.
+- It may start or lift a campus emergency only when the link was made with `mayStartEmergencies`. ctOS asks the Security
+  Execution Key of its admin first. On this channel only, that key stands in for the authenticator code asked of admins here, and
+  both sides audit the person ("ctOS: <name>").
+- Everything it does is audited under that actor name. API keys still cannot reach devices, commands or emergencies.
+
 ## Themes
 
 A theme gives the door units and the Faculty screens a look of their own. It is **tokens** (JSON, the same for both apps) and optionally **CSS**

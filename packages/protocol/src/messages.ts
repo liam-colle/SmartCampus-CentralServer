@@ -316,6 +316,63 @@ export const emergencyClear = msg(
   }),
 );
 
+// ---- ctOS screens -----------------------------------------------------------------------
+
+/**
+ * A screen of ctOS shown over what a device is doing. The server of ctOS sends it through the ctOS link (decision in the ctOS
+ * documents); the device draws it as data and never loads anything from it. A Faculty screen shows it with a margin of a
+ * fifth of the screen, a door unit shows it over the whole screen.
+ */
+export const CTOS_SCREEN_LIMITS = { tab: 40, title: 60, lines: 12, line: 120, strokesPerMessage: 40, strokesPerScreen: 300, pointsPerStroke: 400 } as const;
+
+/** One line the AI drew. Points are shares of the width and the height of the drawing area, 0 to 1. */
+export const ctosStroke = z.object({
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#ffffff"),
+  width: z.number().min(1).max(16).default(4),
+  points: z.array(z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)])).min(1).max(CTOS_SCREEN_LIMITS.pointsPerStroke),
+});
+export type CtosStroke = z.infer<typeof ctosStroke>;
+
+export const CTOS_SCREEN_KINDS = ["canvas", "text", "emergency"] as const;
+
+/** Replaces the whole ctOS screen of the device. `kind: "canvas"` is a blank page for an AI to draw on. */
+export const ctosScreenSet = msg(
+  "ctos.screen.set",
+  z.object({
+    /** Names the screen so later strokes land on the right one. */
+    screenId: z.string().min(1).max(64),
+    /** The name of the tab, shown at the top right outside the box. */
+    tab: z.string().trim().min(1).max(CTOS_SCREEN_LIMITS.tab),
+    kind: z.enum(CTOS_SCREEN_KINDS),
+    title: z.string().trim().max(CTOS_SCREEN_LIMITS.title).optional(),
+    lines: z.array(z.string().trim().max(CTOS_SCREEN_LIMITS.line)).max(CTOS_SCREEN_LIMITS.lines).default([]),
+    strokes: z.array(ctosStroke).max(CTOS_SCREEN_LIMITS.strokesPerScreen).default([]),
+    /** The screen closes itself at this time (ms since 1970). Without it, it stays until cleared. */
+    expiresAt: z.number().int().nonnegative().optional(),
+  }),
+);
+
+/** More strokes on the screen that has this id. Ignored for another id. */
+export const ctosScreenDraw = msg(
+  "ctos.screen.draw",
+  z.object({
+    screenId: z.string().min(1).max(64),
+    strokes: z.array(ctosStroke).min(1).max(CTOS_SCREEN_LIMITS.strokesPerMessage),
+    /** Wipe the drawing first. */
+    clear: z.boolean().default(false),
+  }),
+);
+
+/** Closes the ctOS screen with this id, or whatever ctOS screen there is when the id is "*". Never empty: the outbox drops empty objects. */
+export const ctosScreenClear = msg("ctos.screen.clear", z.object({ screenId: z.string().min(1).max(64).default("*") }));
+
+/**
+ * Restart the program of the device (`app`), or the machine (`system`) where it may. A device that cannot do what is asked
+ * answers with a nack and says why, it never pretends.
+ */
+export const DEVICE_RESTART_MODES = ["app", "system"] as const;
+export const deviceRestart = msg("device.restart", z.object({ mode: z.enum(DEVICE_RESTART_MODES).default("app") }));
+
 /**
  * The rules a door keeps for the time it cannot reach the server: `document` is the JSON of an `accessDocument`
  * (see access.ts), `signature` the server's signature over exactly those characters.
@@ -567,6 +624,10 @@ export const serverMessage = z.discriminatedUnion("type", [
   audioPlay,
   emergencySet,
   emergencyClear,
+  ctosScreenSet,
+  ctosScreenDraw,
+  ctosScreenClear,
+  deviceRestart,
   accessAclSync,
   doorModeSet,
   accessResult,
@@ -622,6 +683,10 @@ export const COMMAND_TYPES = [
   "audio.play",
   "emergency.set",
   "emergency.clear",
+  "ctos.screen.set",
+  "ctos.screen.draw",
+  "ctos.screen.clear",
+  "device.restart",
   "access.acl.sync",
   "door.mode.set",
   "registration.mode.set",
