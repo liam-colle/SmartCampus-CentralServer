@@ -143,7 +143,7 @@ export const EMERGENCY_CHIMES = {
 } as const satisfies Record<EmergencyKind, ChimeId>;
 
 /** The all-clear is the same for every kind: a calm information chime, nothing that sounds like the alarm that just ended. */
-export const ALL_CLEAR_CHIME: ChimeId = "info-doop";
+export const ALL_CLEAR_CHIME: ChimeId = "campus-info";
 
 /** Reads text aloud on the speakers and records whether it worked on the emergency. Never throws. */
 async function speakAlert(

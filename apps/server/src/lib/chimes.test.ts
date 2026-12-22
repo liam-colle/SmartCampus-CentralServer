@@ -27,7 +27,7 @@ describe("the chimes", () => {
       expect(wav, id).toMatchObject({ sampleRate: RECORDED, channels: 1 });
       const seconds = wav.samples.length / RECORDED;
       expect(seconds, id).toBeGreaterThan(0.7);
-      expect(seconds, id).toBeLessThan(1.6);
+      expect(seconds, id).toBeLessThan(2.1);
       const samples = renderChime(id, RECORDED);
       expect(peak(samples), id).toBeGreaterThan(0.25);
       expect(peak(samples), id).toBeLessThan(1);
@@ -97,6 +97,46 @@ describe("the chimes", () => {
     expect(groups.map((g) => g.id)).toEqual(CHIME_GROUPS.map((g) => g.id));
     expect(chimes).toHaveLength(CHIME_IDS.length);
     expect(chimes.every((c) => c.label.length > 0 && groups.some((g) => g.id === c.group))).toBe(true);
+  });
+});
+
+describe("the campus chimes", () => {
+  const CAMPUS = CHIME_IDS.filter((id) => id.startsWith("campus-"));
+
+  it("are the five recorded ones, first in the catalogue", () => {
+    expect(CAMPUS).toEqual(["campus-info", "campus-warning", "campus-warning-aux", "campus-critical", "campus-manual-override"]);
+    expect(CHIME_IDS.slice(0, 5)).toEqual(CAMPUS);
+  });
+
+  it("have the same length at any rate of voice and stay clean when brought down", () => {
+    for (const id of CAMPUS) {
+      const reference = renderChime(id, 22_050);
+      for (const rate of [16_000, 24_000, 44_100]) {
+        const s = renderChime(id, rate);
+        expect(Math.abs(s.length / rate - reference.length / 22_050), `${id} at ${rate}`).toBeLessThan(0.01);
+        expect(s.every((v) => Number.isFinite(v) && Math.abs(v) <= 1), `${id} at ${rate}`).toBe(true);
+        expect(Math.abs(s[s.length - 1]!), `${id} at ${rate}`).toBeLessThan(0.001);
+      }
+    }
+  });
+
+  it("keep the loudness of their group, quiet for information and loudest when critical", () => {
+    expect(peak(renderChime("campus-info", 24_000))).toBeCloseTo(0.4, 2);
+    expect(peak(renderChime("campus-warning", 24_000))).toBeCloseTo(0.62, 2);
+    expect(peak(renderChime("campus-critical", 24_000))).toBeCloseTo(0.88, 2);
+    expect(peak(renderChime("campus-manual-override", 24_000))).toBeCloseTo(0.75, 2);
+  });
+
+  it("do not fall back to high at the end: the last quarter second is quieter than the first quarter second", () => {
+    for (const id of CAMPUS) {
+      const s = renderChime(id, RECORDED);
+      const rms = (from: number, to: number) => Math.sqrt(s.slice(from, to).reduce((sum, v) => sum + v * v, 0) / (to - from));
+      expect(rms(s.length - at(0.25), s.length), id).toBeLessThan(rms(0, at(0.25)));
+    }
+  });
+
+  it("are always the same", () => {
+    expect(renderChime("campus-critical", 24_000)).toEqual(renderChime("campus-critical", 24_000));
   });
 });
 

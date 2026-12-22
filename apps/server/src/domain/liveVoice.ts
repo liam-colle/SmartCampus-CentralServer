@@ -5,8 +5,8 @@ import { recordAudit } from "../lib/audit.js";
 import { renderChime } from "../lib/chimes.js";
 import { resolveTargetDevices, type Targets } from "./targeting.js";
 
-/** The chime that opens every live announcement: the same "manual override" beeps whoever speaks. */
-export const LIVE_CHIME = "manual-override" as const;
+/** The chime that opens every live announcement: the campus "manual override" chime whoever speaks. */
+export const LIVE_CHIME = "campus-manual-override" as const;
 
 /** A microphone that goes quiet this long without ending is cut, so a dropped link cannot hold the screens. */
 const IDLE_MS = 5_000;

@@ -37,9 +37,9 @@ export const chimeMappingInput = z
 export type ChimeMapping = Required<z.infer<typeof chimeMappingInput>>;
 
 const DEFAULT_MAPPING: ChimeMapping = {
-  info: { chime: "info-doop", volume: 60 },
-  important: { chime: "warning-dadab", volume: 80 },
-  urgent: { chime: "critical-deeoo", volume: FULL_VOLUME },
+  info: { chime: "campus-info", volume: 60 },
+  important: { chime: "campus-warning", volume: 80 },
+  urgent: { chime: "campus-critical", volume: FULL_VOLUME },
   emergency: { chime: "by-kind", volume: FULL_VOLUME },
 };
 

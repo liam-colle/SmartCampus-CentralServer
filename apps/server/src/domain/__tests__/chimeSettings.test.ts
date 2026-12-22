@@ -27,13 +27,13 @@ const peak = (wav: Buffer) => readWav(wav)!.samples.reduce((max, v) => Math.max(
 describe("chimes by level", () => {
   it("starts with a mapping for every level", async () => {
     const res = await operator.request("GET", "/intercom/chime-settings");
-    expect(res.body).toMatchObject({ info: { chime: "info-doop" }, urgent: { chime: "critical-deeoo", volume: 100 }, emergency: { chime: "by-kind" } });
+    expect(res.body).toMatchObject({ info: { chime: "campus-info" }, important: { chime: "campus-warning" }, urgent: { chime: "campus-critical", volume: 100 }, emergency: { chime: "by-kind" } });
   });
 
   it("changes only the levels given and refuses a quiet or missing emergency chime", async () => {
     const ok = await operator.request("PUT", "/intercom/chime-settings", { info: { chime: "none", volume: 0 } });
     expect(ok.body.info.chime).toBe("none");
-    expect(ok.body.urgent.chime).toBe("critical-deeoo");
+    expect(ok.body.urgent.chime).toBe("campus-critical");
     expect((await operator.request("PUT", "/intercom/chime-settings", { emergency: { chime: "none", volume: 100 } })).status).toBe(400);
     expect((await operator.request("PUT", "/intercom/chime-settings", { emergency: { chime: "by-kind", volume: 10 } })).status).toBe(400);
   });

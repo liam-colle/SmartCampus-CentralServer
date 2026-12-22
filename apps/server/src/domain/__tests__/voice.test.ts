@@ -217,7 +217,8 @@ describe("chimes before a voice", () => {
     expect((await operator.raw("GET", "/intercom/chimes/deafening")).status).toBe(400);
     const catalogue = (await operator.request("GET", "/intercom/chimes")).body;
     expect(catalogue.groups.map((g: { id: string }) => g.id)).toEqual(["info", "warning", "critical", "manual-override"]);
-    expect(catalogue.chimes).toHaveLength(11);
+    expect(catalogue.chimes).toHaveLength(16);
+    expect(catalogue.chimes.slice(0, 5).map((c: { id: string }) => c.id)).toEqual(["campus-info", "campus-warning", "campus-warning-aux", "campus-critical", "campus-manual-override"]);
     expect((await staff.raw("GET", "/intercom/chimes")).status).toBe(403);
     expect((await staff.raw("GET", "/intercom/chimes/info-dudu")).status).toBe(403);
   });

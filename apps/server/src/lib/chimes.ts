@@ -1,3 +1,4 @@
+import { CHIME_SAMPLES } from "./chimeSamples.js";
 import { readWav, writeWav, type PcmWav } from "./wav.js";
 
 /**
@@ -27,7 +28,21 @@ interface ChimeSpec {
   pause: number;
 }
 
-const CATALOGUE = [
+/**
+ * The campus chimes: recordings, not synthesis. They were made from the campus sound files (cut, re-pitched and layered into
+ * new sounds) and are embedded in `chimeSamples.ts`. They come first in each group and are what a level plays by default.
+ * The synthesised chimes below stay selectable, and the emergency read-out still uses them by kind: the six kinds have to be told
+ * apart, and the campus set has one critical chime.
+ */
+const SAMPLED_CATALOGUE = [
+  { id: "campus-info", group: "info", label: "Campus information", pause: 0.35 },
+  { id: "campus-warning", group: "warning", label: "Campus warning", pause: 0.25 },
+  { id: "campus-warning-aux", group: "warning", label: "Campus warning, answer", pause: 0.25 },
+  { id: "campus-critical", group: "critical", label: "Campus critical", pause: 0.15 },
+  { id: "campus-manual-override", group: "manual-override", label: "Campus manual override", pause: 0.2 },
+] as const satisfies readonly ChimeSpec[];
+
+const SYNTH_CATALOGUE = [
   { id: "info-bloop", group: "info", label: "Bloop", pause: 0.35 },
   { id: "info-doop", group: "info", label: "Doop", pause: 0.35 },
   { id: "info-dudu", group: "info", label: "Dudu", pause: 0.35 },
@@ -40,6 +55,9 @@ const CATALOGUE = [
   { id: "manual-override", group: "manual-override", label: "Manual override", pause: 0.2 },
   { id: "important-manual-override", group: "manual-override", label: "Important manual override", pause: 0.2 },
 ] as const satisfies readonly ChimeSpec[];
+
+const CATALOGUE = [...SAMPLED_CATALOGUE, ...SYNTH_CATALOGUE] as const;
+type SynthChimeId = (typeof SYNTH_CATALOGUE)[number]["id"];
 
 export const CHIME_IDS = CATALOGUE.map((c) => c.id) as [(typeof CATALOGUE)[number]["id"], ...(typeof CATALOGUE)[number]["id"][]];
 export type ChimeId = (typeof CATALOGUE)[number]["id"];
@@ -87,7 +105,7 @@ const beep = (at: number, length: number, hz: number): Note => ({ at, length, hz
  * The compositions. Pitches are chosen by ear relative to each reference: information keeps its soft contour a little higher,
  * the warning bell is moved to F#5 with a fresh rhythm, the critical sounds sit on their own notes, the override beeps are on A.
  */
-const COMPOSITIONS: Record<ChimeId, Note[]> = {
+const COMPOSITIONS: Record<SynthChimeId, Note[]> = {
   // A round note that falls to a low one, with a short bright blip on it.
   "info-bloop": [soft(0, 0.52, 698, 0.32), { ...soft(0.56, 0.2, 392, 0.12), partials: [[1, 1], [3, 0.8], [1.67, 0.25]] }],
   // A low note that steps up a fifth and says it twice.
@@ -123,8 +141,65 @@ const COMPOSITIONS: Record<ChimeId, Note[]> = {
   ],
 };
 
+/** The campus samples are stored at this rate. */
+const SAMPLE_RATE = 22_050;
+
+const decoded = new Map<string, Float32Array>();
+
+/** A stored chime as samples in [-1, 1] at its own rate. */
+function sampleOf(id: string): Float32Array {
+  let samples = decoded.get(id);
+  if (!samples) {
+    const wav = readWav(Buffer.from(CHIME_SAMPLES[id]!, "base64"));
+    if (!wav || wav.sampleRate !== SAMPLE_RATE || wav.channels !== 1) throw new Error(`The stored chime ${id} is not a 22.05 kHz mono WAV`);
+    samples = Float32Array.from(wav.samples, (v) => v / 32768);
+    decoded.set(id, samples);
+  }
+  return samples;
+}
+
+/**
+ * Changes the rate of a sound. Going down, each new sample is the average of the old ones it covers, so detail the lower rate
+ * cannot carry is smoothed away and not folded back as noise; going up, neighbours are interpolated.
+ */
+function resample(input: Float32Array, from: number, to: number): Float32Array {
+  if (from === to) return Float32Array.from(input);
+  const ratio = from / to;
+  const out = new Float32Array(Math.max(1, Math.round(input.length / ratio)));
+  for (let i = 0; i < out.length; i++) {
+    const start = i * ratio;
+    if (ratio > 1) {
+      const first = Math.floor(start);
+      const last = Math.min(input.length, Math.max(first + 1, Math.ceil(start + ratio)));
+      let sum = 0;
+      for (let k = first; k < last; k++) sum += input[k]!;
+      out[i] = sum / (last - first);
+    } else {
+      const k = Math.floor(start);
+      const frac = start - k;
+      out[i] = input[k]! * (1 - frac) + (input[Math.min(k + 1, input.length - 1)] ?? 0) * frac;
+    }
+  }
+  return out;
+}
+
 /** The chime as mono samples in [-1, 1] at [sampleRate], without the pause that follows it. */
 export function renderChime(id: ChimeId, sampleRate: number): Float32Array {
+  if (id in CHIME_SAMPLES) return renderSampled(id, sampleRate);
+  return renderSynth(id as SynthChimeId, sampleRate);
+}
+
+/** A recorded chime at the asked rate, set to the peak of its group so that the groups keep their own loudness. */
+function renderSampled(id: ChimeId, sampleRate: number): Float32Array {
+  const out = resample(sampleOf(id), SAMPLE_RATE, sampleRate);
+  let max = 0;
+  for (const v of out) max = Math.max(max, Math.abs(v));
+  const scale = max > 0 ? GROUP_PEAK[specOf(id)!.group] / max : 0;
+  for (let i = 0; i < out.length; i++) out[i]! *= scale;
+  return out;
+}
+
+function renderSynth(id: SynthChimeId, sampleRate: number): Float32Array {
   const notes = COMPOSITIONS[id];
   const end = Math.max(...notes.map((n) => n.at + n.length));
   const out = new Float32Array(Math.round((end + 0.05) * sampleRate));
