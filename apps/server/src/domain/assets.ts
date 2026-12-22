@@ -168,6 +168,8 @@ export const wasAssetSentTo = (deviceId: string, assetId: string) =>
       { type: "audio.play", "payload.assetId": assetId },
       // A Faculty screen downloads what its playlist or its logo names, and nothing else.
       { type: "carousel.set", "payload.scenes.tiles.settings.asset.assetId": assetId },
+      // A screen of ctOS with a picture or a video downloads that file.
+      { type: "ctos.screen.set", "payload.media.assetId": assetId },
       { type: "faculty.config.set", "payload.config.site.logo.assetId": assetId },
       // A door unit or a Faculty screen downloads the fonts of the theme it was sent.
       { type: "theme.set", $or: THEME_FONT_SLOTS.map((slot) => ({ [`payload.theme.fonts.${slot}.assetId`]: assetId })) },

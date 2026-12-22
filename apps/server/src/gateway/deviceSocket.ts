@@ -1,3 +1,4 @@
+import { postSignal } from "../domain/ctosSignals.js";
 import { ChannelError, HandshakeError, ServerHandshake } from "@smartcampus/handshake";
 import {
   CloseCode,
@@ -151,6 +152,12 @@ export function handleDeviceSocket(ws: WebSocket, ip: string, opts: DeviceSocket
         break;
       case "maintenance.action":
         await answerAction(connection, msg);
+        break;
+      case "ctos.rtc.answer":
+        postSignal({ deviceId: connection.deviceId, castId: msg.payload.castId, kind: "answer", sdp: msg.payload.sdp });
+        break;
+      case "ctos.rtc.failed":
+        postSignal({ deviceId: connection.deviceId, castId: msg.payload.castId, kind: "failed", reason: msg.payload.reason });
         break;
       case "live.start":
         await beginAnnouncement(connection, msg.id);
