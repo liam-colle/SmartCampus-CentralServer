@@ -11,6 +11,7 @@ import { NewsPage } from "@/pages/NewsPage";
 import { ScreensPage } from "@/pages/ScreensPage";
 import { ReservationsPage } from "@/pages/ReservationsPage";
 import { ApiKeysPage } from "@/pages/ApiKeysPage";
+import { CtosPage } from "@/pages/CtosPage";
 import { ThemesPage } from "@/pages/ThemesPage";
 import { SecurityPage } from "@/pages/SecurityPage";
 import { SectionPage } from "@/pages/SectionPage";
@@ -73,6 +74,7 @@ export default function App() {
                 <Route path="/staff" element={<StaffPage />} />
                 <Route element={<ProtectedRoute roles={["admin"]} />}>
                   <Route path="/api-keys" element={<ApiKeysPage />} />
+                  <Route path="/ctos" element={<CtosPage />} />
                   <Route path="/audit" element={<AuditPage />} />
                 </Route>
                 <Route path="/students" element={<StudentsPage />} />

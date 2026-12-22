@@ -14,6 +14,8 @@ import { auditRouter } from "./routes/audit.js";
 import { apiKeysRouter } from "./routes/apiKeys.js";
 import { assetsRouter } from "./routes/assets.js";
 import { authRouter } from "./routes/auth.js";
+import { ctosRouter } from "./routes/ctos.js";
+import { ctosLinkRouter } from "./routes/ctosLink.js";
 import { cardRegistrationRouter } from "./routes/cardRegistration.js";
 import { buildingsRouter } from "./routes/buildings.js";
 import { devicesRouter, enrollRouter } from "./routes/devices.js";
@@ -58,6 +60,8 @@ export function createApp(options: { serverPublicKey?: string } = {}) {
 
   // --- API ---
   const api = express.Router();
+  // A ctOS server has its own credential, so its calls are handled before sessions and API keys are looked at.
+  api.use("/ctos", ctosRouter);
   api.use(sameOriginGuard);
   api.use(attachUser);
   api.use(enforceAdminTwoFactor);
@@ -88,6 +92,7 @@ export function createApp(options: { serverPublicKey?: string } = {}) {
   api.use("/rooms", roomsRouter);
   api.use("/room-statuses", roomStatusesRouter);
   api.use("/api-keys", apiKeysRouter);
+  api.use("/ctos-link", ctosLinkRouter);
   api.use("/themes", themesRouter);
   api.use("/users", usersRouter);
   api.use("/students", studentsRouter);

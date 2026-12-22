@@ -157,6 +157,9 @@ export async function desiredState(deviceId: string): Promise<Record<string, unk
       Object.entries(announcements).filter(([, a]) => a.expiresAt === undefined || a.expiresAt > now),
     );
   }
+  // A ctOS screen that ran out while the device was away is not shown on its return.
+  const ctosScreen = desired.ctosScreen as { expiresAt?: number } | null | undefined;
+  if (ctosScreen?.expiresAt !== undefined && ctosScreen.expiresAt <= Date.now()) desired.ctosScreen = null;
   // A reader that was offline when its registration window closed must not wake up in that mode.
   const registration = desired.registration as { expiresAt?: number } | null | undefined;
   if (registration?.expiresAt !== undefined && registration.expiresAt <= Date.now()) desired.registration = null;
