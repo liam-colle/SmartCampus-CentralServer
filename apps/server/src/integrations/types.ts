@@ -34,6 +34,24 @@ export interface FetchWindow {
   to: Date;
 }
 
+/** A room as the portal describes it. The room here is made or updated from it. */
+export interface PortalRoom {
+  /** Stable id of the room in the portal: the same room keeps it when it is renamed. */
+  externalId: string;
+  name: string;
+  /** The floor as a number (0 = ground floor, negative = basement), worked out by the plugin from however the portal names floors. */
+  floor: number;
+  capacity: number | null;
+  /** Reserved for staff: a room people work in rather than a place to teach. */
+  officeMode: boolean;
+}
+
+/** The site the rooms belong to; it becomes the building of its rooms. */
+export interface PortalCampus {
+  code: string;
+  name: string;
+}
+
 /** What a plugin may use: the network and the campus time zone, passed in so tests need neither. */
 export interface PluginContext {
   fetch: typeof fetch;
@@ -51,15 +69,44 @@ export interface PluginField {
   help?: string;
 }
 
+/**
+ * One thing a plugin can do for the campus, switched on or off by an administrator per integration. A plugin lists the features
+ * it offers; each is backed by one method of the plugin (`rooms` by `fetchRooms`, `agenda` by `fetchEvents`). The console draws the
+ * switches from this list, so a new kind of feature needs no change there.
+ */
+export interface PluginFeature {
+  id: PluginFeatureId;
+  label: string;
+  description: string;
+  /** Whether it is on for a new integration. */
+  defaultOn: boolean;
+}
+
+/** `rooms`: make and update the campus's rooms from the portal's. `agenda`: read its events and turn them into reservations and busy statuses. */
+export const FEATURE_IDS = ["rooms", "agenda"] as const;
+export type PluginFeatureId = (typeof FEATURE_IDS)[number];
+
 export interface PortalPlugin<Config = Record<string, unknown>> {
   id: string;
   label: string;
   description: string;
   fields: PluginField[];
+  features: PluginFeature[];
   /** Validates and normalises the settings; throws a ZodError (answered 400) when they are wrong. */
   parseConfig(raw: unknown): Config;
-  fetchEvents(config: Config, window: FetchWindow, context: PluginContext): Promise<PortalEvent[]>;
+  /** The `agenda` feature. */
+  fetchEvents?(config: Config, window: FetchWindow, context: PluginContext): Promise<PortalEvent[]>;
+  /** The `rooms` feature. */
+  fetchRooms?(config: Config, context: PluginContext): Promise<{ campus: PortalCampus; rooms: PortalRoom[] }>;
 }
 
 /** A plugin that cannot reach or read its portal says so with this: the message is shown in the console, so it never holds a secret. */
-export class PortalError extends Error {}
+export class PortalError extends Error {
+  constructor(
+    message: string,
+    /** The HTTP status the portal answered, when it is what went wrong: a plugin may react to a refusal (403) by asking for less. */
+    public status?: number,
+  ) {
+    super(message);
+  }
+}

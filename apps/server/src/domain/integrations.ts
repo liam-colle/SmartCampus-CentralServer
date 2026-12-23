@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
-import { ulid } from "@smartcampus/protocol";
+import { SERVICES, ulid } from "@smartcampus/protocol";
 import { config } from "../config.js";
-import { getPlugin } from "../integrations/registry.js";
-import { PortalError, type PortalEvent, type PortalPerson, type PortalPlugin } from "../integrations/types.js";
+import { getPlugin, isPluginDisabled } from "../integrations/registry.js";
+import { PortalError, type PluginFeatureId, type PortalCampus, type PortalEvent, type PortalPerson, type PortalPlugin, type PortalRoom } from "../integrations/types.js";
 import { HttpError } from "../lib/errors.js";
 import { recordAudit } from "../lib/audit.js";
 import { zonedToUtc } from "../lib/ical.js";
@@ -16,6 +16,7 @@ import { UserModel } from "../models/user.js";
 import type { PublicUser } from "../models/user.js";
 import { notifyFacultyChanged } from "./faculty.js";
 import { refreshAllDoorReservations } from "./reservations.js";
+import { pushRoomToItsDevices } from "./roomStatus.js";
 
 type Actor = Pick<PublicUser, "id" | "name">;
 
@@ -26,7 +27,18 @@ const LOCK_MS = 5 * 60_000;
 /** The title of a reservation, as the reservation model and the screens take it. */
 const TITLE_MAX = 100;
 
+/** What the `rooms` feature did in one reading. */
+export interface RoomsSummary {
+  fetched: number;
+  created: number;
+  updated: number;
+  /** Rooms the portal lists that could not be made (two with the same code in the building, say). */
+  skipped: number;
+}
+
 export interface SyncSummary {
+  /** Absent when the `rooms` feature is off. */
+  rooms: RoomsSummary | null;
   fetched: number;
   created: number;
   updated: number;
@@ -50,6 +62,13 @@ function openConfig(doc: IntegrationDoc, plugin: PortalPlugin): Record<string, u
     if (sealed) out[field.key] = open(sealed);
   }
   return out;
+}
+
+/** The features that are on: what was chosen, or the plugin's defaults for an integration made before there was a choice. Only features the plugin offers count. */
+export function featuresOf(doc: IntegrationDoc, plugin: PortalPlugin | undefined): Set<PluginFeatureId> {
+  const offered = plugin?.features ?? [];
+  const chosen = doc.features ?? offered.filter((f) => f.defaultOn).map((f) => f.id);
+  return new Set(offered.filter((f) => chosen.includes(f.id)).map((f) => f.id));
 }
 
 /** Splits what the console sent into plain and secret settings, validating all of it with the plugin. Secrets left out are kept. */
@@ -76,6 +95,9 @@ export const integrationDto = (doc: IntegrationDoc) => {
     id: doc.integrationId,
     plugin: doc.plugin,
     pluginLabel: plugin?.label ?? doc.plugin,
+    // The plugin is switched off on this server: nothing is read until it is back on.
+    pluginDisabled: isPluginDisabled(doc.plugin),
+    features: [...featuresOf(doc, plugin)],
     name: doc.name,
     enabled: doc.enabled,
     // Secrets are never returned: only which ones are set.
@@ -196,6 +218,7 @@ interface LinkedPerson extends PortalPerson {
  */
 async function linkPeople(people: PortalPerson[], doc: IntegrationDoc, counts: { linked: number; registered: number }): Promise<LinkedPerson[]> {
   const mayRegister = doc.autoRegister && people.length <= MAX_REGISTERED_PER_EVENT;
+  const dismissed = new Set((doc.dismissedStaff ?? []).map((e) => e.toLowerCase()));
   const out: LinkedPerson[] = [];
   for (const person of people) {
     let user = person.email ? await UserModel.findOne({ email: person.email.toLowerCase() }) : null;
@@ -203,7 +226,7 @@ async function linkPeople(people: PortalPerson[], doc: IntegrationDoc, counts: {
       const sameName = await UserModel.find({ disabled: false }, { name: 1 }).collation({ locale: "en", strength: 1 }).where({ name: person.name }).limit(2);
       if (sameName.length === 1) user = sameName[0]!;
     }
-    if (!user && person.email && mayRegister) {
+    if (!user && person.email && mayRegister && !dismissed.has(person.email.toLowerCase())) {
       user = await UserModel.create({ email: person.email.toLowerCase(), name: person.name, groups: [], ...(doc.registerService && { service: doc.registerService }), source: `integration:${doc.integrationId}` }).catch(() => UserModel.findOne({ email: person.email!.toLowerCase() }));
       if (user && user.source === `integration:${doc.integrationId}` && Date.now() - (user.createdAt as Date).getTime() < 60_000) counts.registered++;
     } else if (user) counts.linked++;
@@ -227,23 +250,32 @@ export interface SyncDeps {
  */
 export async function syncIntegration(integrationId: string, actor: Actor | null, deps: SyncDeps = {}): Promise<SyncSummary> {
   const now = deps.now ?? new Date();
+  const current = await IntegrationModel.findOne({ integrationId }, { plugin: 1 });
+  if (!current) throw new HttpError(404, "Integration not found");
+  if (isPluginDisabled(current.plugin)) throw new HttpError(409, "This plugin is switched off on this server");
   const claimed = await IntegrationModel.findOneAndUpdate(
     { integrationId, $or: [{ lockedUntil: { $exists: false } }, { lockedUntil: null }, { lockedUntil: { $lt: now } }] },
     { lockedUntil: new Date(now.getTime() + LOCK_MS) },
     { new: true },
   );
-  if (!claimed) {
-    if (!(await IntegrationModel.exists({ integrationId }))) throw new HttpError(404, "Integration not found");
-    throw new HttpError(409, "This integration is already being read");
-  }
+  if (!claimed) throw new HttpError(409, "This integration is already being read");
   const plugin = getPlugin(claimed.plugin);
   const nextSyncAt = new Date(now.getTime() + claimed.intervalMinutes * 60_000);
   try {
     if (!plugin) throw new PortalError(`The plugin "${claimed.plugin}" is not installed`);
-    const from = startOfCampusDay(now);
-    const to = new Date(from.getTime() + claimed.horizonDays * 86_400_000);
-    const events = await plugin.fetchEvents(plugin.parseConfig(openConfig(claimed, plugin)), { from, to }, { fetch: deps.fetch ?? fetch, timezone: config.CAMPUS_TIMEZONE });
-    const summary = await apply(claimed, events, { from, to }, now);
+    const settings = plugin.parseConfig(openConfig(claimed, plugin));
+    const context = { fetch: deps.fetch ?? fetch, timezone: config.CAMPUS_TIMEZONE };
+    const features = featuresOf(claimed, plugin);
+    const summary = emptySummary();
+    // Rooms first: the agenda is matched to them, so a room made by this reading already takes its events.
+    if (features.has("rooms") && plugin.fetchRooms) {
+      summary.rooms = await applyRooms(claimed, await plugin.fetchRooms(settings, context));
+    }
+    if (features.has("agenda") && plugin.fetchEvents) {
+      const from = startOfCampusDay(now);
+      const to = new Date(from.getTime() + claimed.horizonDays * 86_400_000);
+      Object.assign(summary, { ...(await apply(claimed, await plugin.fetchEvents(settings, { from, to }, context), { from, to }, now)), rooms: summary.rooms });
+    }
     await IntegrationModel.updateOne({ integrationId }, { lastSyncAt: now, nextSyncAt, lastStatus: "ok", $unset: { lastError: 1, lockedUntil: 1 }, lastSummary: summary });
     await recordAudit(actor, "integration.sync", { type: "integration", id: integrationId }, { ...summary, unmatchedLocations: summary.unmatchedLocations.length });
     return summary;
@@ -256,8 +288,63 @@ export async function syncIntegration(integrationId: string, actor: Actor | null
   }
 }
 
+const emptySummary = (): SyncSummary => ({ rooms: null, fetched: 0, created: 0, updated: 0, cancelled: 0, removed: 0, reservations: 0, linkedPeople: 0, registeredPeople: 0, createdRooms: 0, unmatchedLocations: [] });
+
+// ---- Rooms (the `rooms` feature) ---------------------------------------------------------------
+
+/**
+ * Brings the campus's rooms in step with the portal's: the campus becomes a building (found by its code, made when missing), and
+ * each room of the portal is found by the id the portal gave it (kept on the room), or else by its code in that building, or made.
+ * Name, floor and capacity follow the portal; the type is only guessed when the room is made, since it is a choice the campus can
+ * improve. A room the portal no longer lists is left alone: a list can be short because of what a key may read, not because the room is gone.
+ */
+async function applyRooms(doc: IntegrationDoc, portal: { campus: PortalCampus; rooms: PortalRoom[] }): Promise<RoomsSummary> {
+  const source = `integration:${doc.integrationId}`;
+  const summary: RoomsSummary = { fetched: portal.rooms.length, created: 0, updated: 0, skipped: 0 };
+  const code = portal.campus.code.trim().toUpperCase();
+  const building = (await BuildingModel.findOne({ code })) ?? (await BuildingModel.create({ code, name: portal.campus.name.trim() || code }));
+  const moved: string[] = [];
+  for (const p of portal.rooms) {
+    const roomCode = p.name.slice(0, 30).trim();
+    if (!roomCode) {
+      summary.skipped++;
+      continue;
+    }
+    const fields = { name: p.name.slice(0, 100), code: roomCode, floor: p.floor, ...(p.capacity !== null && { capacity: p.capacity }) };
+    const room = (await RoomModel.findOne({ source, externalId: p.externalId })) ?? (await RoomModel.findOne({ building: building._id, code: roomCode, externalId: { $exists: false } }));
+    try {
+      if (!room) {
+        const made = await RoomModel.create({ building: building._id, ...fields, type: p.officeMode ? "office" : guessRoomType(p.name), source, externalId: p.externalId });
+        await recordAudit(null, "room.create", { type: "room", id: String(made._id) }, { code: roomCode, source });
+        summary.created++;
+      } else if (room.code !== fields.code || room.name !== fields.name || room.floor !== fields.floor || (fields.capacity !== undefined && room.capacity !== fields.capacity) || room.source !== source || String(room.building) !== String(building._id)) {
+        room.set({ ...fields, building: building._id, source, externalId: p.externalId });
+        await room.save();
+        moved.push(String(room._id));
+        summary.updated++;
+      }
+    } catch (err) {
+      // Two rooms of the portal with the same code here: the second is left out rather than failing the whole reading.
+      if ((err as { code?: number }).code !== 11000) throw err;
+      summary.skipped++;
+    }
+  }
+  // The door screens show the code, name and floor of their room.
+  for (const id of moved) await pushRoomToItsDevices(id).catch((err) => console.error("room push failed", err instanceof Error ? err.message : err));
+  return summary;
+}
+
+/** Removes what the agenda brought, for when that feature is turned off: its events and the reservations that mirrored them. */
+export async function removeAgenda(doc: IntegrationDoc, actorName: string): Promise<number> {
+  await ReservationModel.updateMany({ source: `integration:${doc.integrationId}`, status: "active" }, { status: "cancelled", cancelledByName: actorName });
+  const events = await CampusEventModel.deleteMany({ integration: doc._id });
+  await refreshAllDoorReservations().catch((err) => console.error("door refresh failed", err instanceof Error ? err.message : err));
+  await notifyFacultyChanged();
+  return events.deletedCount;
+}
+
 async function apply(doc: IntegrationDoc, events: PortalEvent[], window: { from: Date; to: Date }, now: Date): Promise<SyncSummary> {
-  const summary: SyncSummary = { fetched: events.length, created: 0, updated: 0, cancelled: 0, removed: 0, reservations: 0, linkedPeople: 0, registeredPeople: 0, createdRooms: 0, unmatchedLocations: [] };
+  const summary: SyncSummary = { ...emptySummary(), fetched: events.length };
   const rooms = await roomIndex();
   const unmatched = new Set<string>();
   const counts = { linked: 0, registered: 0 };
@@ -402,7 +489,7 @@ export async function refreshEventAvailability(now = new Date()): Promise<boolea
 
 /** Reads every enabled integration that is due. One failing portal does not stop the others. */
 export async function runDueIntegrations(now = new Date(), deps: SyncDeps = {}): Promise<number> {
-  const due = await IntegrationModel.find({ enabled: true, $or: [{ nextSyncAt: { $exists: false } }, { nextSyncAt: null }, { nextSyncAt: { $lte: now } }] }, { integrationId: 1 });
+  const due = await IntegrationModel.find({ enabled: true, plugin: { $nin: config.DISABLED_PLUGINS }, $or: [{ nextSyncAt: { $exists: false } }, { nextSyncAt: null }, { nextSyncAt: { $lte: now } }] }, { integrationId: 1 });
   let ran = 0;
   for (const { integrationId } of due) {
     try {
@@ -496,4 +583,70 @@ export async function rematch(doc: IntegrationDoc, now = new Date()): Promise<nu
     await notifyFacultyChanged();
   }
   return changed;
+}
+
+// ---- Staff suggestions -------------------------------------------------------------------------
+
+export interface StaffSuggestion {
+  email: string;
+  name: string;
+  /** Upcoming events that name them. */
+  events: number;
+  nextEvent: Date | null;
+  /** An address outside the school's own domain: an outside speaker rather than a member of staff. */
+  external: boolean;
+}
+
+/**
+ * The people the agenda names who have no account here, for an administrator to register or leave out. This is what to use instead of
+ * (or next to) registering by itself: it needs no setting, reads what is stored, and the portal's staff list is not needed, which a
+ * key often may not read. Someone already registered, or already dismissed, is not listed.
+ */
+export async function staffSuggestions(doc: IntegrationDoc, now = new Date()): Promise<{ items: StaffSuggestion[]; dismissed: number }> {
+  const dismissed = new Set((doc.dismissedStaff ?? []).map((e) => e.toLowerCase()));
+  const seen = new Map<string, StaffSuggestion>();
+  for (const event of await CampusEventModel.find({ integration: doc._id, status: "active", end: { $gt: now } }, { people: 1, start: 1 })) {
+    for (const p of event.people) {
+      const email = p.email?.toLowerCase();
+      if (!email || p.userId || dismissed.has(email)) continue;
+      const entry = seen.get(email) ?? { email, name: p.name, events: 0, nextEvent: null, external: !email.endsWith("@epitech.eu") };
+      entry.events++;
+      if (!entry.nextEvent || event.start < entry.nextEvent) entry.nextEvent = event.start;
+      seen.set(email, entry);
+    }
+  }
+  // An account made since (by hand, or by another integration) settles it.
+  const known = new Set((await UserModel.find({ email: { $in: [...seen.keys()] } }, { email: 1 })).map((u) => u.email));
+  return { items: [...seen.values()].filter((s) => !known.has(s.email)).sort((a, b) => b.events - a.events || a.name.localeCompare(b.name)), dismissed: dismissed.size };
+}
+
+export type StaffChoice = { action: "accept"; emails: string[]; service: (typeof SERVICES)[number] | null } | { action: "dismiss"; emails: string[] } | { action: "restore" };
+
+/** Registers the people chosen from the suggestions (no password, no way to sign in), leaves them out, or brings the left-out back. */
+export async function decideStaff(doc: IntegrationDoc, choice: StaffChoice, actor: Actor): Promise<{ items: StaffSuggestion[]; dismissed: number }> {
+  if (choice.action === "restore") {
+    doc.set("dismissedStaff", []);
+    await doc.save();
+  } else {
+    // Only people the agenda actually names can be chosen: this cannot be used to make arbitrary accounts.
+    const offered = new Map((await staffSuggestions(doc)).items.map((s) => [s.email, s]));
+    const chosen = [...new Set(choice.emails.map((e) => e.toLowerCase()))].filter((e) => offered.has(e));
+    if (chosen.length === 0) throw new HttpError(400, "None of these people is suggested");
+    if (choice.action === "dismiss") {
+      doc.set("dismissedStaff", [...new Set([...(doc.dismissedStaff ?? []), ...chosen])]);
+      await doc.save();
+    } else {
+      const service = choice.service ?? doc.registerService ?? undefined;
+      for (const email of chosen) {
+        const person = offered.get(email)!;
+        const user = await UserModel.create({ email, name: person.name, groups: [], ...(service && { service }), source: `integration:${doc.integrationId}` }).catch(() => null);
+        if (user) await CampusEventModel.updateMany({ integration: doc._id, "people.email": email }, { $set: { "people.$[p].userId": user._id } }, { arrayFilters: [{ "p.email": email }] });
+      }
+      // Events now carry their names: reservations and the busy status follow.
+      await rematch(doc);
+      await notifyFacultyChanged();
+    }
+  }
+  await recordAudit(actor, "integration.staff", { type: "integration", id: doc.integrationId }, { action: choice.action, ...("emails" in choice && { count: choice.emails.length }) });
+  return staffSuggestions(doc);
 }

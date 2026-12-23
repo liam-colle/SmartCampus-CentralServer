@@ -115,7 +115,13 @@ const schema = z.object({
   RESET_TOKEN_TTL_MINUTES: z.coerce.number().positive().default(60),
   INVITE_TTL_HOURS: z.coerce.number().positive().default(72),
 
-  // Microsoft Azure / Entra ID SSO (not implemented yet, see auth/providers/azure.ts).
+  // Portal plugins kept in the code but switched off on this server, by id, comma separated (see integrations/registry.ts).
+  DISABLED_PLUGINS: z
+    .string()
+    .default("")
+    .transform((value) => value.split(",").map((id) => id.trim()).filter(Boolean)),
+
+  // Microsoft Entra ID sign-in (see auth/providers/azure.ts). The redirect URI defaults to <APP_URL>/api/auth/azure/callback.
   AZURE_ENABLED: bool,
   AZURE_TENANT_ID: z.string().optional(),
   AZURE_CLIENT_ID: z.string().optional(),

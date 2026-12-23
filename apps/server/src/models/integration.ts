@@ -11,6 +11,8 @@ const integrationSchema = new Schema(
     plugin: { type: String, required: true },
     name: { type: String, required: true, trim: true },
     enabled: { type: Boolean, default: true },
+    // The features of the plugin that are on (`rooms`, `agenda`). Absent on an integration made before features existed: the plugin's defaults apply.
+    features: { type: [String], default: undefined },
     // The settings that are not secret, as the plugin's field keys.
     config: { type: Schema.Types.Mixed, default: {} },
     // The secret settings, each sealed (see lib/secretBox.ts).
@@ -20,6 +22,8 @@ const integrationSchema = new Schema(
     horizonDays: { type: Number, default: 14, min: 1, max: 90 },
     // People an event names who have no account yet: add them (without any way to sign in) so their events carry their name.
     autoRegister: { type: Boolean, default: true },
+    // People the campus decided not to register (emails, lower case): never suggested again, never registered by themselves.
+    dismissedStaff: { type: [String], default: [] },
     // The Faculty service they are listed under; absent: not listed on the screens.
     registerService: { type: String, enum: SERVICES },
     // Room names as the portal writes them that do not match a room by name or code: "Pédagogie 1-8" -> "B2-104".

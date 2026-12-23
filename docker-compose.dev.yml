@@ -50,6 +50,12 @@ services:
       SEED_ADMIN_EMAIL: admin@smartcampus.local
       SEED_ADMIN_PASSWORD: changeme123
       AZURE_ENABLED: ${AZURE_ENABLED:-false}
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID:-}
+      AZURE_CLIENT_ID: ${AZURE_CLIENT_ID:-}
+      AZURE_CLIENT_SECRET: ${AZURE_CLIENT_SECRET:-}
+      AZURE_REDIRECT_URI: ${AZURE_REDIRECT_URI:-}
+      AZURE_AUTO_PROVISION: ${AZURE_AUTO_PROVISION:-false}
+      DISABLED_PLUGINS: ${DISABLED_PLUGINS-epitech-my}
       # Mails (password reset, invitations) land in Mailpit.
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"

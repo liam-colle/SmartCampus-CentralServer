@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { requireAuth, requireRole } from "../auth/middleware.js";
+import { removeRooms } from "../domain/roomRemoval.js";
 import { pushRoomToItsDevices, roomStatusHistory, setRoomStatus } from "../domain/roomStatus.js";
 import { HttpError } from "../lib/errors.js";
 import { escapeRegex, objectId, optionalText, pagination } from "../lib/http.js";
@@ -117,7 +118,7 @@ roomsRouter.get("/:id/status-history", async (req, res) => {
 });
 
 roomsRouter.delete("/:id", canWrite, async (req, res) => {
-  const result = await RoomModel.deleteOne({ _id: objectId(req.params.id) });
-  if (!result.deletedCount) throw new HttpError(404, "Room not found");
+  const removed = await removeRooms({ _id: objectId(req.params.id) }, req.user!);
+  if (!removed.rooms) throw new HttpError(404, "Room not found");
   res.status(204).end();
 });

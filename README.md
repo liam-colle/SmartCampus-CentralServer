@@ -50,7 +50,7 @@ The single `pnpm-lock.yaml` at the root is committed.
 | Schedules and templates | Announcements that send themselves once, daily, weekly, or when a room changes status; a library of reusable announcement texts |
 | Faculty screens | The information board of the reference design (events of the day, booked rooms, announcements, a news ticker) plus staff availability (updated by the staff themselves, filtered by service), with carousel, clock, date and weather widgets. The screen application is in its own repository, `SmartCampus-FacultyScreens` |
 | Faculty screens | Screens grouped and configured by level (default, group, screen: the most specific wins, field by field). A carousel of scenes, each a layout of tiles: news, staff, reservations, images, videos, texts, web pages, live radio, live video streams and YouTube. A media library with folders, rename, replace and usage |
-| Portal integrations | Plugins read events from ENT, student portals and administration systems (first: Epitech MY). Events become reservations, the people they name are matched to or registered as staff and shown as busy during the event |
+| Portal integrations | Plugins with switchable features: set up the campus rooms from a portal, and read its events (first: Epitech MY, through its API). Events become reservations, the people they name are matched to or registered as staff and shown as busy during the event |
 | Messages | Internal notices to everyone, a role or chosen people, with a read receipt per person; the system posts there too (a device that stays offline) |
 | Audit log and statistics | Read-only audit viewer (administrators), live overview figures, and CSV exports of devices, announcements, reservations, room status changes, emergencies, messages and the audit log |
 | Reservations | Book a room without conflicts; the door screen shows the next booking and Faculty screens list the day |
@@ -152,9 +152,25 @@ carousel or logo names (`audio.play`, `carousel.set` and `faculty.config.set` ar
 
 ## Portal integrations
 
-The campus reads the events of its ENT, student portals and administration systems through **plugins**, one per kind of portal. A plugin does one
-thing: given a time window, it returns the events of its portal in a fixed shape (`apps/server/src/integrations/types.ts`). Everything after that is the same for
-every plugin (`domain/integrations.ts`), so a new portal is one file in `integrations/plugins/` and one line in `integrations/registry.ts`.
+The campus reads its ENT, student portals and administration systems through **plugins**, one per kind of portal. A plugin offers **features** that an administrator
+switches on or off for each integration (console: Administration, Integrations, "What it does"):
+
+| Feature | What it does | Plugin method |
+| --- | --- | --- |
+| `rooms` | Makes and updates the campus's rooms (and their building) from the portal's | `fetchRooms` |
+| `agenda` | Reads the portal's events, which become reservations and busy statuses (the rest of this section) | `fetchEvents` |
+
+A plugin returns what its portal says in a fixed shape (`apps/server/src/integrations/types.ts`). Everything after that is the same for
+every plugin (`domain/integrations.ts`), so a new portal is one file in `integrations/plugins/` and one line in `integrations/registry.ts`, and a new kind of feature
+is one more id there and one more step in `syncIntegration`. Rooms are read before the agenda, so a room made by a reading already takes its events.
+
+- **Rooms.** The portal's campus becomes a building (found by its code, made when missing) and each room is found by the id the portal gave it, kept on the room
+  (`source`, `externalId`), or else by its code in that building, or made. Name, floor and capacity follow the portal; the type is only guessed when the room is made, so
+  a change made here stays. A room the portal stops listing is left alone, since a list can be short because of what a key may read. `rooms:purge` (see below) starts over.
+- **Switching a plugin off on a server.** `DISABLED_PLUGINS` (ids, comma separated; the compose files default it to `epitech-my`) keeps a plugin in the code but off: it is
+  listed as switched off, cannot be added, and its integrations are neither read by the timer nor on request (409), until it is removed from the list.
+- **Purging rooms.** `pnpm --filter @smartcampus/server rooms:purge` says how many rooms it would remove; with `--yes` it removes them with what depends on them (their
+  reservations and status history, access rules, the link from the screens that showed them). Deleting a room in the console does the same for that room.
 
 - **What a reading does.** Events from the start of today to `horizonDays` ahead (14 by default) are stored; an event the portal stops listing is cancelled. An event whose
   place matches a room (by room name or code, ignoring case and accents, or by an alias set on the integration) becomes a **reservation** under `source: integration:<id>`,
@@ -165,6 +181,10 @@ every plugin (`domain/integrations.ts`), so a new portal is one file in `integra
 - **People.** An event's organiser and attendees are matched to accounts by email, then by an exact name that only one account has. The reservation then carries that
   person's name. Someone with an email and no account is **registered** (no password, no way to sign in, source `integration:<id>`, listed on the Faculty screens under the
   integration's service) unless the integration turns that off or the event names more than 10 people (a class list, not staff).
+- **Staff suggestions.** Instead of (or next to) registering by itself, an administrator can pick from the people the agenda names who have no account: `GET /api/integrations/:id/staff-suggestions`
+  lists them (most often named first, outside addresses marked), `POST` with `accept` (emails and a Faculty service), `dismiss` or `restore` decides. Only people the agenda names can be chosen,
+  accepting writes their account without any way to sign in and puts their name on the events already read, and a dismissed person is neither suggested nor registered by the timer again.
+  Console: Integrations, the "Staff to register" button. It works from the stored events, so it does not need the portal's staff list (the MY API key of a student cannot read it).
 - **Busy.** Someone named by an event that is running shows as **busy** on the Faculty screens, with the title of the event, until it ends. What the person or an administrator
   sets always wins, including "available", which then lasts until the event ends. The screens are told when someone starts or finishes an event.
 - **Settings are secret.** A setting that is a key (the link of a calendar export holds a token) is stored encrypted (`lib/secretBox.ts`) and never returned. Only administrators
@@ -172,7 +192,13 @@ every plugin (`domain/integrations.ts`), so a new portal is one file in `integra
 - **Timer.** Enabled integrations are read when due (`intervalMinutes`, 5 to 1440) by the scheduler; `POST /api/integrations/:id/sync` reads one now. A reading holds a lock so two never overlap.
 - **Endpoints** (`/api/integrations`): `GET /plugins`, `GET /`, `POST /`, `PATCH /:id`, `DELETE /:id` (removes its events and reservations, keeps registered accounts), `POST /:id/sync`,
   `GET /events`. Console: Administration, Integrations.
-- **Epitech MY** (`epitech-my`): the calendar export of the MY platform, an iCalendar file (`https://my.epitech.eu/api/events/calendar/<token>?campus=MAR`). It only talks to
+- **Epitech MY, API** (`epitech-my-api`): the `rooms` and `agenda` features through the MY API (`https://my.epitech.eu/api/docs`) with an **API key** of an account, pasted
+  in the console (it is a secret: stored encrypted, never returned, sent only to `my.epitech.eu`; it does not go in `.env`). The campus is the one of the key's account
+  (`campus` setting if it has several). Rooms come from `/campus/{id}/rooms`, or `/campus/rooms/by-user` when the account may not read the campus; the agenda is the whole
+  campus (`/events?audience=all`), read in windows of 40 days because the portal caps a request at 45. A session's teachers become its people (the session leader is the
+  organiser), so they are registered and shown busy as described above. What the key may read is what its account may read: a student's key sees the campus's rooms and
+  sessions, a staff key more.
+- **Epitech MY, calendar link** (`epitech-my`, switched off by default, see `DISABLED_PLUGINS`): the calendar export of the MY platform, an iCalendar file (`https://my.epitech.eu/api/events/calendar/<token>?campus=MAR`). It only talks to
   `my.epitech.eu` over https, follows no redirects and caps the size of the file. **That file carries no names of teachers or students**, only the title, time, rooms and a
   description, so with it alone no account is registered and nobody is shown busy: people appear when a calendar names them (organiser and attendee lines, or an email in the text).
 
@@ -278,12 +304,21 @@ unique email index is rebuilt so that people without an email can coexist. Not y
 the reader software (`apps/edge-agent` for the access unit, the door app for the Famoco). The simulator prints `MAINTENANCE MENU OPEN`
 (`sim.py run --taps`).
 
-### Azure SSO (paved, not implemented)
+### Microsoft Entra ID sign-in
 
-Already in place: `users.identities[]` (provider + stable subject), `/api/auth/azure/login|callback` routes,
-`auth/identity.ts` (link/auto-provision), shared `startSession`, `AZURE_*` config, and a
-"Sign in with Microsoft" button shown when `AZURE_ENABLED=true`.
-Remaining: implement `getAuthorizationUrl` and `handleCallback` in `apps/server/src/auth/providers/azure.ts` (see the comment there).
+The authorization code flow with PKCE against one tenant (`apps/server/src/auth/providers/azure.ts`, no extra dependency). The browser is sent to
+Microsoft by `GET /api/auth/azure/login`; the `state`, `nonce` and PKCE verifier wait in a sealed ten-minute cookie. `GET /api/auth/azure/callback` swaps the
+code for tokens with the client secret and checks the ID token (RS256 signature against the tenant's keys, issuer, tenant, audience, nonce, expiry) before
+anything is trusted. The person is then linked to an existing account by email (`auth/identity.ts`; `AZURE_AUTO_PROVISION=true` also creates one, with no rights)
+and gets a normal session. A refusal sends the browser back to `/login?sso_error=<code>`, which the login page explains.
+
+- **Setup.** An app registration, single tenant, with the Web redirect URI `<APP_URL>/api/auth/azure/callback` and a client secret; then
+  `AZURE_ENABLED=true`, `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` (see `.env.example`). `AZURE_REDIRECT_URI` only if it differs from the default.
+  Only enable it against a tenant you control: the email Microsoft gives is what links to an account.
+- **Second factor.** For an **administrator**, signing in with Microsoft stands in for the authenticator code at sign-in (Microsoft asked for its own second factor), and the
+  console does not send them to set the authenticator up first. Everything that needs a fresh code still does (emergencies, API keys, the ctOS link): that check is per
+  action, so such an administrator sets the authenticator up when they first need it. Anyone else who turned a second factor on is sent back to the password step
+  (`sso_use_password`).
 
 ## Adding shadcn components
 
@@ -306,7 +341,7 @@ cannot weaken it.
 - `POST /api/emergencies` needs `twoFactorCode` for every alert, test mode included. A person without two-factor cannot start one
   (`two_factor_setup_required`). These answer 403, not 401, so the console does not read a typo as an expired session. Ending an alert needs
   no code: taking an alarm off the screens is never slowed down. Recovery codes do not work here, only the phone.
-- Not covered: Microsoft SSO sign-in (the identity provider's own multi-factor applies) and API keys (a separate feature).
+- Microsoft sign-in: see [Microsoft Entra ID sign-in](#microsoft-entra-id-sign-in) for what it skips and what it never skips. API keys are a separate feature.
 
 ## API keys
 

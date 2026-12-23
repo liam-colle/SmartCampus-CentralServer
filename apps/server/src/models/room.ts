@@ -16,12 +16,16 @@ const roomSchema = new Schema(
     // Key of a RoomStatus. Not a reference: custom statuses can be removed only when unused.
     status: { type: String, default: "free", required: true },
     statusSince: { type: Date },
+    // Set on a room an integration made and keeps up to date ("integration:<id>"), with the room's id in the portal.
+    source: { type: String },
+    externalId: { type: String },
   },
   { timestamps: true },
 );
 
 roomSchema.index({ building: 1, code: 1 }, { unique: true });
 roomSchema.index({ building: 1, floor: 1 });
+roomSchema.index({ source: 1, externalId: 1 }, { unique: true, partialFilterExpression: { externalId: { $type: "string" } } });
 
 export const RoomModel = model("Room", roomSchema);
 
@@ -34,6 +38,7 @@ export interface RoomLike {
   type: string;
   status?: string | null;
   statusSince?: Date | null;
+  source?: string | null;
   building: { _id: Types.ObjectId; code: string; name: string };
 }
 
@@ -46,5 +51,7 @@ export const roomDto = (r: RoomLike) => ({
   type: r.type,
   status: r.status ?? "free",
   statusSince: r.statusSince ?? null,
+  // Which integration keeps this room up to date, when one does.
+  source: r.source ?? null,
   building: { id: String(r.building._id), code: r.building.code, name: r.building.name },
 });
