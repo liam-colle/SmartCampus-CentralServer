@@ -365,6 +365,19 @@ dedicated link, not an API key. The integration is off until an admin turns it o
 (`sctl_...`) is shown once and is pasted in the ctOS console (ctZNOS, Campus, Link a campus), or set as `SMARTCAMPUS_LINK_TOKEN` in the ctOS environment. ctOS polls `GET /api/ctos/state`;
 nothing here calls ctOS. The link reaches `/api/ctos/*` only, and can be revoked with `DELETE /api/ctos-link/:id`.
 
+While the integration is on and a link exists, door units show ctOS tiles in their side menu: directions to a room (open to
+everyone), a question for the AI and other help (both need the card of an administrator or operator, checked here like an
+announcement). The requests wait in memory until ctOS collects them with `GET /api/ctos/requests?wait=` (long poll, up to 25 s)
+and ctOS answers by opening a screen on that door (`PUT /devices/:id/screen`) and then `POST /api/ctos/requests/:id/answer`
+(`{ "state": "answered" | "declined", "message"? }`) so the door stops waiting. Without a ctOS that does this, requests are
+collected by nobody and the door just times out.
+
+## Language
+
+`DEFAULT_LOCALE` (`en` or `fr`) sets the language of the campus: API error messages, the mails, and the language door units
+speak (sent in their desired state). A client may ask for another one with the `X-Locale` header. The console and the other
+products follow it where they have translations.
+
 - Through it ctOS may restart a device (`app` always, `system` where the agent has `REBOOT_COMMAND`), set room status and door
   mode, and open a ctOS screen: a page with a tab name, drawn on by an AI or showing a ctOS emergency. It sits in a 22% margin frame
   on Faculty screens and fills a door unit. Messages: `ctos.screen.set|draw|clear`, `device.restart`.

@@ -115,6 +115,9 @@ const schema = z.object({
   RESET_TOKEN_TTL_MINUTES: z.coerce.number().positive().default(60),
   INVITE_TTL_HOURS: z.coerce.number().positive().default(72),
 
+  // The language of the server: what the API and the mails say to someone who does not ask for another, and what the console starts in.
+  DEFAULT_LOCALE: z.enum(["en", "fr"]).default("en"),
+
   // Portal plugins kept in the code but switched off on this server, by id, comma separated (see integrations/registry.ts).
   DISABLED_PLUGINS: z
     .string()
