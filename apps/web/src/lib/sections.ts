@@ -29,6 +29,7 @@ import {
   Volume2,
   type LucideIcon,
 } from "lucide-react";
+import { localizedFields } from "@/i18n";
 
 export interface SectionItem {
   to: string;
@@ -69,7 +70,10 @@ const OVERVIEW: Section = {
     items: [],
 };
 
-export const SECTIONS: Section[] = [
+const FIELDS = ["label", "short", "summary", "description"] as const;
+
+/** Texts are translated when read (see `localizedFields`), the file is loaded before the language is known. */
+export const SECTIONS: Section[] = localizedFields([
   OVERVIEW,
   {
     id: "campus",
@@ -141,14 +145,14 @@ export const SECTIONS: Section[] = [
       { to: "/api-keys", label: "API keys", icon: KeyRound, description: "Let other applications use the API with only the scopes they need.", adminOnly: true },
     ],
   },
-];
+], FIELDS);
 
 /** Section a pathname belongs to (a hub page, or a page listed in the section). */
 export function sectionFor(pathname: string): Section {
-  if (pathname === "/") return OVERVIEW;
+  if (pathname === "/") return SECTIONS[0]!;
   const hub = SECTIONS.find((s) => s.to === pathname);
   if (hub) return hub;
-  return SECTIONS.find((s) => s.items.some((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))) ?? OVERVIEW;
+  return SECTIONS.find((s) => s.items.some((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))) ?? SECTIONS[0]!;
 }
 
 /** The pages of a section this person may open. */

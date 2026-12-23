@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { useFetch } from "@/lib/useFetch";
+import { t } from "@/i18n";
 
 interface Status {
   enabled: boolean;
@@ -38,7 +39,7 @@ export function SecurityPage() {
     try {
       await job();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong");
+      setError(e instanceof Error ? e.message : t("Something went wrong"));
     } finally {
       setBusy(false);
     }
@@ -73,11 +74,9 @@ export function SecurityPage() {
 
   return (
     <div className="max-w-3xl">
-      <PageHeader title="Security" description="Protect your account with a second step at sign-in." />
+      <PageHeader title={t("Security")} description={t("Protect your account with a second step at sign-in.")} />
       {forced && (
-        <p role="alert" className="mb-4 rounded-lg border border-destructive/50 bg-destructive/5 p-3 text-sm">
-          Administrators must use two-factor authentication. Set it up to continue to the console.
-        </p>
+        <p role="alert" className="mb-4 rounded-lg border border-destructive/50 bg-destructive/5 p-3 text-sm">{t("Administrators must use two-factor authentication. Set it up to continue to the console.")}</p>
       )}
       <ErrorText>{status.error ?? error}</ErrorText>
 
@@ -87,14 +86,13 @@ export function SecurityPage() {
             <CardTitle>Two-factor authentication</CardTitle>
             <CardDescription>A code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…) after your password. It is also asked every time you start an emergency alert, tests included.</CardDescription>
           </div>
-          {s && (s.enabled ? <Badge>On</Badge> : <Badge variant="muted">Off</Badge>)}
+          {s && (s.enabled ? <Badge>On</Badge> : <Badge variant="muted">{t("Off")}</Badge>)}
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
           {s && !s.enabled && !setup && (
             <div>
               <Button onClick={() => void start()} disabled={busy}>
-                <ShieldCheck /> Set up two-factor authentication
-              </Button>
+                <ShieldCheck />{t("Set up two-factor authentication")}</Button>
             </div>
           )}
 
@@ -105,20 +103,16 @@ export function SecurityPage() {
               <p className="text-sm text-muted-foreground">
                 On since {s.enabledAt ? new Date(s.enabledAt).toLocaleDateString() : "–"}. {s.recoveryCodesLeft} recovery code{s.recoveryCodesLeft === 1 ? "" : "s"} left.
               </p>
-              <Field label="Code from your authenticator app" htmlFor="sec-code" hint="Needed to change anything here.">
+              <Field label={t("Code from your authenticator app")} htmlFor="sec-code" hint="Needed to change anything here.">
                 <Input id="sec-code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={(e) => setCode(e.target.value)} className="max-w-40 font-mono tracking-widest" />
               </Field>
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" disabled={busy || code.replace(/\s/g, "").length !== 6} onClick={() => void regenerate()}>
-                  New recovery codes
-                </Button>
+                <Button variant="outline" disabled={busy || code.replace(/\s/g, "").length !== 6} onClick={() => void regenerate()}>{t("New recovery codes")}</Button>
                 {!s.required && (
-                  <Button variant="destructive" disabled={busy || code.replace(/\s/g, "").length !== 6} onClick={() => void disable()}>
-                    Turn off
-                  </Button>
+                  <Button variant="destructive" disabled={busy || code.replace(/\s/g, "").length !== 6} onClick={() => void disable()}>{t("Turn off")}</Button>
                 )}
               </div>
-              {s.required && <p className="text-xs text-muted-foreground">Administrators cannot turn it off. If you lose your phone, use a recovery code, or ask another administrator to reset it.</p>}
+              {s.required && <p className="text-xs text-muted-foreground">{t("Administrators cannot turn it off. If you lose your phone, use a recovery code, or ask another administrator to reset it.")}</p>}
             </div>
           )}
         </CardContent>
@@ -136,23 +130,19 @@ function SetupPanel({ setup, code, setCode, onSubmit, onCancel, busy }: { setup:
   }, [setup.uri]);
   return (
     <form onSubmit={onSubmit} className="grid gap-6 sm:grid-cols-[14rem_1fr]">
-      <div className="grid aspect-square w-56 place-items-center rounded-lg border bg-white">{qr ? <img src={qr} alt="QR code to add this account to your authenticator app" className="size-56" /> : null}</div>
+      <div className="grid aspect-square w-56 place-items-center rounded-lg border bg-white">{qr ? <img src={qr} alt={t("QR code to add this account to your authenticator app")} className="size-56" /> : null}</div>
       <div className="flex flex-col gap-4">
         <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
           <li>Scan the code with your authenticator app.</li>
           <li>Or enter this key by hand: <code className="font-mono text-foreground">{setup.secret.match(/.{1,4}/g)?.join(" ")}</code></li>
           <li>Type the 6-digit code it shows.</li>
         </ol>
-        <Field label="Code" htmlFor="setup-code">
+        <Field label={t("Code")} htmlFor="setup-code">
           <Input id="setup-code" required autoFocus inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={(e) => setCode(e.target.value)} className="max-w-40 font-mono tracking-widest" />
         </Field>
         <div className="flex gap-2">
-          <Button type="submit" disabled={busy || code.replace(/\s/g, "").length !== 6}>
-            Turn on
-          </Button>
-          <Button type="button" variant="ghost" onClick={onCancel}>
-            Cancel
-          </Button>
+          <Button type="submit" disabled={busy || code.replace(/\s/g, "").length !== 6}>{t("Turn on")}</Button>
+          <Button type="button" variant="ghost" onClick={onCancel}>{t("Cancel")}</Button>
         </div>
       </div>
     </form>
@@ -181,22 +171,17 @@ function RecoveryCodes({ codes, onClose }: { codes: string[]; onClose: () => voi
             variant="outline"
             onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}
           >
-            {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy"}
+            {copied ? <Check /> : <Copy />} {copied ? t("Copied") : t("Copy")}
           </Button>
           <Button variant="outline" asChild>
             <a href={`data:text/plain;charset=utf-8,${encodeURIComponent(text + "\n")}`} download="smart-campus-recovery-codes.txt">
-              <Download /> Download
-            </a>
+              <Download />{t("Download")}</a>
           </Button>
         </div>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
-          I have saved these codes
-        </label>
+          <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={saved} onChange={(e) => setSaved(e.target.checked)} />{t("I have saved these codes")}</label>
         <DialogFooter>
-          <Button disabled={!saved} onClick={onClose}>
-            Done
-          </Button>
+          <Button disabled={!saved} onClick={onClose}>{t("Done")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

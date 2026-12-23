@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { LocaleProvider } from "@/i18n";
 import { AuthProvider } from "@/auth/AuthContext";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { AppLayout } from "@/components/AppLayout";
@@ -38,6 +39,7 @@ import { StaffPage } from "@/pages/StaffPage";
 
 export default function App() {
   return (
+    <LocaleProvider>
     <BrowserRouter>
       <AuthProvider>
         <Routes>
@@ -86,5 +88,6 @@ export default function App() {
         </Routes>
       </AuthProvider>
     </BrowserRouter>
+    </LocaleProvider>
   );
 }
