@@ -38,8 +38,9 @@ const moduleOf = (title: string) => /^\[([^\]]+)\]/.exec(title)?.[1]?.trim() ?? 
 
 export const epitechMy: PortalPlugin<Config> = {
   id: "epitech-my",
-  label: "Epitech MY",
+  label: "Epitech MY (calendar link)",
   description: "Events of the Epitech MY platform, from its calendar export link.",
+  features: [{ id: "agenda", label: "Agenda", description: "Read the events of the calendar.", defaultOn: true }],
   fields: [{ key: "feedUrl", label: "Calendar link", type: "url", secret: true, required: true, help: `The https://${HOST}/api/events/calendar/… link of the campus. Anyone with it can read the calendar, so it is stored encrypted.` }],
   parseConfig: (raw) => config.parse(raw),
 

@@ -3,6 +3,8 @@ import { PortalError } from "./types.js";
 const TIMEOUT_MS = 20_000;
 /** A calendar export is a few hundred kilobytes; this is far above that and far below what could hurt the server. */
 const MAX_BYTES = 8 * 1024 * 1024;
+/** What an API answers for a whole campus can be bigger than a calendar file, but still bounded. */
+const MAX_JSON_BYTES = 32 * 1024 * 1024;
 
 /**
  * Downloads a text file from a portal. HTTPS only, no redirects (a redirect could leave the host the plugin allowed), a time
@@ -26,4 +28,34 @@ export async function fetchText(url: string, doFetch: typeof fetch): Promise<str
   const body = Buffer.from(await res.arrayBuffer());
   if (body.length > MAX_BYTES) throw new PortalError("The portal's file is too large");
   return body.toString("utf8");
+}
+
+/**
+ * Calls a portal's JSON API with a bearer key. Same limits as `fetchText` (HTTPS only, no redirects, time and size limits), and the
+ * same rule for errors: they never contain the address or the key. A failure says what the person can do about it.
+ */
+export async function fetchJson<T>(url: string, doFetch: typeof fetch, bearerKey: string): Promise<T> {
+  const target = new URL(url);
+  if (target.protocol !== "https:") throw new PortalError("The portal address must use https");
+  let res: Response;
+  try {
+    res = await doFetch(target, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { Accept: "application/json", Authorization: `Bearer ${bearerKey}` } });
+  } catch (err) {
+    const timedOut = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+    throw new PortalError(timedOut ? "The portal did not answer in time" : "The portal could not be reached");
+  }
+  if (res.status >= 300 && res.status < 400) throw new PortalError("The portal redirected the request, which is not followed");
+  if (res.status === 401) throw new PortalError("The portal refused the API key (401): check that it is correct and has not been revoked", 401);
+  if (res.status === 403) throw new PortalError("The API key is not allowed to read this (403): its account lacks a permission", 403);
+  if (res.status === 404) throw new PortalError("The portal does not know this address (404)");
+  if (!res.ok) throw new PortalError(`The portal answered ${res.status}`);
+  const declared = Number(res.headers.get("content-length") ?? 0);
+  if (declared > MAX_JSON_BYTES) throw new PortalError("The portal's answer is too large");
+  const body = Buffer.from(await res.arrayBuffer());
+  if (body.length > MAX_JSON_BYTES) throw new PortalError("The portal's answer is too large");
+  try {
+    return JSON.parse(body.toString("utf8")) as T;
+  } catch {
+    throw new PortalError("The portal did not answer with data: check the address");
+  }
 }

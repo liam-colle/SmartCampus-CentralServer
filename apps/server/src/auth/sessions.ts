@@ -50,8 +50,8 @@ export async function startSession(
   res.cookie(config.SESSION_COOKIE_NAME, token, { ...cookieOptions, expires: absoluteExpiresAt });
 }
 
-/** Returns the user owning the session token, or null if it is unknown, expired or disabled. */
-export async function resolveSession(token: string): Promise<UserDoc | null> {
+/** The user owning the session token and how the session was opened, or null if it is unknown, expired or disabled. */
+export async function resolveSessionDetails(token: string): Promise<{ user: UserDoc; provider: ProviderId } | null> {
   const now = Date.now();
   const session = await SessionModel.findOne({
     tokenHash: hash(token),
@@ -67,7 +67,12 @@ export async function resolveSession(token: string): Promise<UserDoc | null> {
   if (slid - session.expiresAt.getTime() > TOUCH_AFTER_MS) {
     await SessionModel.updateOne({ _id: session._id }, { expiresAt: new Date(slid) });
   }
-  return user;
+  return { user, provider: session.provider as ProviderId };
+}
+
+/** Returns the user owning the session token, or null if it is unknown, expired or disabled. */
+export async function resolveSession(token: string): Promise<UserDoc | null> {
+  return (await resolveSessionDetails(token))?.user ?? null;
 }
 
 export async function endSession(req: Request, res: Response): Promise<void> {

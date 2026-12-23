@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { config } from "../../config.js";
 import { buildFacultyContent } from "../faculty.js";
 import { MAX_REGISTERED_PER_EVENT, refreshEventAvailability, runDueIntegrations, syncIntegration } from "../integrations.js";
 import { AuditLogModel } from "../../models/auditLog.js";
@@ -71,7 +72,10 @@ beforeEach(async () => {
 describe("setting up an integration", () => {
   it("lists the plugins and their settings, for administrators and operators only", async () => {
     const res = await operator.request("GET", "/integrations/plugins");
-    expect(res.body.items).toEqual([expect.objectContaining({ id: "epitech-my", fields: [expect.objectContaining({ key: "feedUrl", secret: true })] })]);
+    expect(res.body.items).toEqual([
+      expect.objectContaining({ id: "epitech-my-api", disabled: false, features: [expect.objectContaining({ id: "rooms" }), expect.objectContaining({ id: "agenda" })] }),
+      expect.objectContaining({ id: "epitech-my", disabled: false, fields: [expect.objectContaining({ key: "feedUrl", secret: true })] }),
+    ]);
     expect((await staff.request("GET", "/integrations/plugins")).status).toBe(403);
     expect((await h.anonymous.request("GET", "/integrations")).status).toBe(401);
   });
@@ -359,5 +363,218 @@ describe("places: which room is a place of the portal", () => {
     expect(summary.createdRooms).toBe(0);
     expect(await RoomModel.countDocuments()).toBe(1);
     expect(await ReservationModel.countDocuments({ room: roomId })).toBe(1);
+  });
+});
+
+// ---- The API plugin: features, rooms and agenda ------------------------------------------------
+
+const KEY = "aaaaaaaaaa.bbbbbbbbbb.cccccccccc";
+const myRoom = (id: number, name: string, floorName: string, order: number, extra: object = {}) => ({ id, name, capacity: 12, floorId: order, floor: { name: floorName, order }, campusId: 10, officeMode: false, ...extra });
+const mySession = (id: number, room: { id: number; name: string } | null, extra: object = {}) => ({
+  id,
+  title: "",
+  startDate: new Date(Date.now() - 30 * 60_000).toISOString(),
+  endDate: new Date(Date.now() + 60 * 60_000).toISOString(),
+  activityName: "Bootstrap",
+  unitCode: "G-CPE-110",
+  instructors: [{ login: "teacher.one@epitech.eu", firstname: "Teacher", lastname: "One" }],
+  rooms: room ? [room] : [],
+  ...extra,
+});
+/** MY as the API plugin sees it: who the key is, its rooms and the sessions of the campus. */
+const my = (rooms: object[], sessions: object[]) => {
+  const calls: string[] = [];
+  const fetchImpl = (async (url: URL) => {
+    calls.push(`${url.pathname}${url.search}`);
+    const body = url.pathname === "/api/auth/verify" ? { cities: [{ id: 10, code: "MAR", name: "Marseille" }] } : url.pathname === "/api/campus/rooms/by-user" ? rooms : url.pathname === "/api/events" ? sessions : null;
+    return body === null ? new Response("{}", { status: 404 }) : new Response(JSON.stringify(body), { status: 200 });
+  }) as unknown as typeof fetch;
+  return { fetch: fetchImpl, calls };
+};
+
+describe("the Epitech MY API plugin", () => {
+  let apiId: string;
+  const syncApi = (portal: { fetch: typeof fetch }) => syncIntegration(apiId, null, { fetch: portal.fetch });
+  beforeEach(async () => {
+    const created = await admin.request("POST", "/integrations", { plugin: "epitech-my-api", name: "MY API", config: { apiKey: KEY } });
+    expect(created.status).toBe(201);
+    apiId = created.body.id;
+  });
+
+  it("starts with every feature on, and never returns the key", async () => {
+    const listed = (await admin.request("GET", "/integrations")).body.items.find((i: { id: string }) => i.id === apiId);
+    expect(listed).toMatchObject({ features: ["rooms", "agenda"], secretsSet: ["apiKey"], pluginDisabled: false });
+    expect(JSON.stringify(listed)).not.toContain(KEY);
+    const stored = await IntegrationModel.findOne({ integrationId: apiId });
+    expect(JSON.stringify(stored!.toObject())).not.toContain(KEY);
+  });
+
+  it("makes the campus a building and its rooms from MY's, then follows a rename without making a second room", async () => {
+    const summary = await syncApi(my([myRoom(1, "Pédagogie 1-8", "Étage 1", 0), myRoom(2, "Bureau Dev", "Rez de chaussée", 0, { officeMode: true })], []));
+    expect(summary.rooms).toEqual({ fetched: 2, created: 2, updated: 0, skipped: 0 });
+    const building = await BuildingModel.findOne({ code: "MAR" });
+    expect(building?.name).toBe("Marseille");
+    const rooms = await RoomModel.find({ source: `integration:${apiId}` }).sort({ code: 1 });
+    expect(rooms.map((r) => [r.code, r.floor, r.type, r.capacity])).toEqual([["Bureau Dev", 0, "office", 12], ["Pédagogie 1-8", 1, "classroom", 12]]);
+
+    // MY renames a room and moves it: same id, so the same room here, with the type the campus may have chosen kept.
+    await RoomModel.updateOne({ externalId: "1" }, { type: "lab" });
+    const again = await syncApi(my([myRoom(1, "Pédagogie 1-8 bis", "Étage 2", 1)], []));
+    expect(again.rooms).toEqual({ fetched: 1, created: 0, updated: 1, skipped: 0 });
+    expect(await RoomModel.countDocuments({ source: `integration:${apiId}` })).toBe(2);
+    expect(await RoomModel.findOne({ externalId: "1" })).toMatchObject({ code: "Pédagogie 1-8 bis", name: "Pédagogie 1-8 bis", floor: 2, type: "lab" });
+  });
+
+  it("adopts a room that already has the code instead of making a duplicate", async () => {
+    const building = await BuildingModel.create({ code: "MAR", name: "Campus Marseille" });
+    await RoomModel.create({ building: building._id, code: "Hub 1-3", name: "Hub 1-3", floor: 1, type: "classroom" });
+    const summary = await syncApi(my([myRoom(3, "Hub 1-3", "Étage 1", 0)], []));
+    expect(summary.rooms).toMatchObject({ created: 0, updated: 1 });
+    expect(await RoomModel.countDocuments({ code: "Hub 1-3" })).toBe(1);
+    expect((await BuildingModel.countDocuments({ code: "MAR" }))).toBe(1);
+  });
+
+  it("reads the agenda into the rooms it just made: a reservation on the door, teachers registered", async () => {
+    const summary = await syncApi(my([myRoom(344, "Pédagogie 2-2", "Étage 2", 1)], [mySession(1, { id: 344, name: "Pédagogie 2-2" })]));
+    expect(summary).toMatchObject({ fetched: 1, created: 1, reservations: 1, registeredPeople: 1, unmatchedLocations: [] });
+    expect(summary.rooms?.created).toBe(1);
+    const room = await RoomModel.findOne({ externalId: "344" });
+    expect(await ReservationModel.countDocuments({ room: room!._id, status: "active", source: `integration:${apiId}` })).toBe(1);
+    expect(await UserModel.findOne({ email: "teacher.one@epitech.eu" })).toMatchObject({ name: "Teacher One", source: `integration:${apiId}` });
+  });
+
+  it("does only what is turned on: rooms alone read no events, agenda alone makes no rooms", async () => {
+    expect((await admin.request("PATCH", `/integrations/${apiId}`, { features: ["rooms"] })).body.features).toEqual(["rooms"]);
+    const roomsOnly = my([myRoom(1, "Hub 1-3", "Étage 1", 0)], [mySession(1, null)]);
+    const a = await syncApi(roomsOnly);
+    expect(a).toMatchObject({ fetched: 0, created: 0 });
+    expect(a.rooms?.created).toBe(1);
+    expect(roomsOnly.calls.some((c) => c.startsWith("/api/events"))).toBe(false);
+
+    await admin.request("PATCH", `/integrations/${apiId}`, { features: ["agenda"] });
+    const agendaOnly = my([myRoom(2, "Another", "Étage 1", 0)], [mySession(2, null)]);
+    const b = await syncApi(agendaOnly);
+    expect(b.rooms).toBeNull();
+    expect(b.fetched).toBe(1);
+    expect(await RoomModel.countDocuments({ code: "Another" })).toBe(0);
+    expect(agendaOnly.calls.some((c) => c.startsWith("/api/campus"))).toBe(false);
+  });
+
+  it("removes what the agenda brought when the agenda is turned off, and keeps the rooms", async () => {
+    await syncApi(my([myRoom(344, "Pédagogie 2-2", "Étage 2", 1)], [mySession(1, { id: 344, name: "Pédagogie 2-2" })]));
+    expect(await CampusEventModel.countDocuments({})).toBe(1);
+    const res = await admin.request("PATCH", `/integrations/${apiId}`, { features: ["rooms"] });
+    expect(res.status).toBe(200);
+    expect(await CampusEventModel.countDocuments({})).toBe(0);
+    expect(await ReservationModel.countDocuments({ source: `integration:${apiId}`, status: "active" })).toBe(0);
+    expect(await RoomModel.countDocuments({ externalId: "344" })).toBe(1);
+  });
+
+  it("refuses a feature the plugin does not have, and an integration with none", async () => {
+    expect((await admin.request("PATCH", `/integrations/${apiId}`, { features: [] })).status).toBe(400);
+    const calendar = await admin.request("PATCH", `/integrations/${integrationId}`, { features: ["rooms"] });
+    expect(calendar.status).toBe(400);
+    expect(calendar.body.error).toMatch(/no feature rooms/);
+  });
+
+  it("shows why the key does not work, without the key", async () => {
+    const refusing = { fetch: (async () => new Response("{}", { status: 401 })) as unknown as typeof fetch };
+    const failure = await syncApi(refusing).catch((e) => e);
+    expect(failure.status).toBe(502);
+    expect(failure.message).toMatch(/refused the API key/);
+    const stored = (await admin.request("GET", "/integrations")).body.items.find((i: { id: string }) => i.id === apiId);
+    expect(stored).toMatchObject({ lastStatus: "error", lastError: expect.stringMatching(/refused the API key/) });
+    expect(JSON.stringify(stored)).not.toContain(KEY);
+  });
+});
+
+describe("a plugin switched off on the server", () => {
+  const off = (ids: string[]) => void config.DISABLED_PLUGINS.splice(0, config.DISABLED_PLUGINS.length, ...ids);
+  afterEach(() => off([]));
+
+  it("stays in the list as switched off, takes no new integration, and is neither read by the timer nor on request", async () => {
+    off(["epitech-my"]);
+    const plugins = (await admin.request("GET", "/integrations/plugins")).body.items;
+    expect(plugins.find((p: { id: string }) => p.id === "epitech-my")).toMatchObject({ disabled: true });
+    expect(plugins.find((p: { id: string }) => p.id === "epitech-my-api")).toMatchObject({ disabled: false });
+    const refused = await admin.request("POST", "/integrations", { plugin: "epitech-my", name: "Again", config: { feedUrl: FEED } });
+    expect(refused.status).toBe(409);
+
+    const feed = portal(calendar([{ uid: "a", location: "Pédagogie 1-8" }]));
+    expect(await runDueIntegrations(new Date(), { fetch: feed.fetch })).toBe(0);
+    expect(feed.calls).toHaveLength(0);
+    await expect(sync(calendar([]))).rejects.toMatchObject({ status: 409 });
+    expect((await admin.request("GET", "/integrations")).body.items[0]).toMatchObject({ pluginDisabled: true });
+
+    // Back on, the same integration reads again with nothing lost.
+    off([]);
+    expect(await runDueIntegrations(new Date(), { fetch: feed.fetch })).toBe(1);
+  });
+});
+
+describe("removing rooms", () => {
+  it("takes the reservations, history and links of the room with it, and leaves the events to match again later", async () => {
+    await sync(calendar([{ uid: "a", location: "Pédagogie 1-8" }]));
+    const device = await h.enrollDevice({ room: roomId });
+    expect(await ReservationModel.countDocuments({ room: roomId })).toBe(1);
+    const res = await admin.request("DELETE", `/rooms/${roomId}`);
+    expect(res.status).toBe(204);
+    expect(await RoomModel.countDocuments({})).toBe(0);
+    expect(await ReservationModel.countDocuments({ room: roomId })).toBe(0);
+    expect((await DeviceModel.findOne({ deviceId: device.deviceId }))?.room).toBeUndefined();
+    const event = await CampusEventModel.findOne({});
+    expect(event?.rooms).toHaveLength(0);
+    expect(event?.locations).toEqual(["Pédagogie 1-8"]);
+    expect((await admin.request("DELETE", `/rooms/${roomId}`)).status).toBe(404);
+  });
+});
+
+describe("staff suggestions", () => {
+  let apiId: string;
+  const room = myRoom(344, "Pédagogie 2-2", "Étage 2", 1);
+  const here = { id: 344, name: "Pédagogie 2-2" };
+  const people = (...logins: string[]) => logins.map((login) => ({ login, firstname: login.split(".")[0], lastname: "Teacher" }));
+  const suggestions = () => admin.request("GET", `/integrations/${apiId}/staff-suggestions`);
+  const read = (sessions: object[]) => syncIntegration(apiId, null, { fetch: my([room], sessions).fetch });
+
+  beforeEach(async () => {
+    const created = await admin.request("POST", "/integrations", { plugin: "epitech-my-api", name: "MY API", config: { apiKey: KEY }, autoRegister: false, registerService: "pedagogical" });
+    apiId = created.body.id;
+    await read([mySession(1, here, { instructors: people("ann.a@epitech.eu", "bob.b@epitech.eu") }), mySession(2, here, { instructors: people("ann.a@epitech.eu", "guest@gmail.com") })]);
+  });
+
+  it("lists who the agenda names and has no account, most often named first, and registers nobody by itself", async () => {
+    expect(await UserModel.countDocuments({ source: `integration:${apiId}` })).toBe(0);
+    const { items } = (await suggestions()).body;
+    expect(items.map((s: { email: string; events: number; external: boolean }) => [s.email, s.events, s.external])).toEqual([["ann.a@epitech.eu", 2, false], ["bob.b@epitech.eu", 1, false], ["guest@gmail.com", 1, true]]);
+    expect((await operator.request("GET", `/integrations/${apiId}/staff-suggestions`)).status).toBe(200);
+    expect((await staff.request("GET", `/integrations/${apiId}/staff-suggestions`)).status).toBe(403);
+  });
+
+  it("registers the ones chosen under a service, puts their name on the events and shows them busy", async () => {
+    const res = await admin.request("POST", `/integrations/${apiId}/staff-suggestions`, { action: "accept", emails: ["ann.a@epitech.eu"], service: "administrative" });
+    expect(res.status).toBe(200);
+    expect(res.body.items.map((s: { email: string }) => s.email)).toEqual(["bob.b@epitech.eu", "guest@gmail.com"]);
+    expect(await UserModel.findOne({ email: "ann.a@epitech.eu" })).toMatchObject({ service: "administrative", groups: [], source: `integration:${apiId}` });
+    expect(await UserModel.findOne({ email: "ann.a@epitech.eu" }).then((u) => u?.passwordHash)).toBeUndefined();
+    expect(await CampusEventModel.countDocuments({ "people.userId": { $exists: true } })).toBe(2);
+    expect((await ReservationModel.findOne({ organizerName: "ann Teacher" }))?.title).toBe("Bootstrap");
+  });
+
+  it("leaves people out for good, even from the next reading, and brings them back on request", async () => {
+    await admin.request("POST", `/integrations/${apiId}/staff-suggestions`, { action: "dismiss", emails: ["guest@gmail.com"] });
+    await admin.request("PATCH", `/integrations/${apiId}`, { autoRegister: true });
+    await read([mySession(2, here, { instructors: people("guest@gmail.com"), title: "Changed" })]);
+    expect(await UserModel.countDocuments({ email: "guest@gmail.com" })).toBe(0);
+    expect((await suggestions()).body).toMatchObject({ dismissed: 1 });
+    const back = await admin.request("POST", `/integrations/${apiId}/staff-suggestions`, { action: "restore" });
+    expect(back.body.items.map((s: { email: string }) => s.email)).toContain("guest@gmail.com");
+  });
+
+  it("only registers people the agenda names, and only for an administrator", async () => {
+    const stranger = await admin.request("POST", `/integrations/${apiId}/staff-suggestions`, { action: "accept", emails: ["nobody@example.com"], service: null });
+    expect(stranger.status).toBe(400);
+    expect(await UserModel.countDocuments({ email: "nobody@example.com" })).toBe(0);
+    expect((await operator.request("POST", `/integrations/${apiId}/staff-suggestions`, { action: "accept", emails: ["ann.a@epitech.eu"], service: null })).status).toBe(403);
   });
 });

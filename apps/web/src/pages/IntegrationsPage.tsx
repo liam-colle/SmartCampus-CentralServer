@@ -1,4 +1,4 @@
-import { CalendarSync, DoorOpen, Eye, EyeOff, Pencil, Plug, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { CalendarSync, DoorOpen, Eye, EyeOff, Pencil, Plug, Plus, RefreshCw, Trash2, UserPlus } from "lucide-react";
 import { useMemo, useState, type CSSProperties, type FormEvent } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { ErrorText, Field } from "@/components/Field";
@@ -21,13 +21,23 @@ interface PluginField {
   required?: boolean;
   help?: string;
 }
+interface PluginFeature {
+  id: string;
+  label: string;
+  description: string;
+  defaultOn: boolean;
+}
 interface Plugin {
   id: string;
   label: string;
   description: string;
   fields: PluginField[];
+  features: PluginFeature[];
+  /** Switched off on this server: kept in the code, offered to nobody. */
+  disabled: boolean;
 }
 interface Summary {
+  rooms: { fetched: number; created: number; updated: number; skipped: number } | null;
   fetched: number;
   created: number;
   updated: number;
@@ -50,6 +60,8 @@ interface Integration {
   id: string;
   plugin: string;
   pluginLabel: string;
+  pluginDisabled: boolean;
+  features: string[];
   name: string;
   enabled: boolean;
   config: Record<string, unknown>;
@@ -143,6 +155,7 @@ export function IntegrationsPage() {
   const events = useFetch<Page<CampusEvent>>(`/integrations/events?limit=100&status=active&from=${encodeURIComponent(since)}`);
   const [editing, setEditing] = useState<Integration | "new" | null>(null);
   const [placesOf, setPlacesOf] = useState<Integration | null>(null);
+  const [staffOf, setStaffOf] = useState<Integration | null>(null);
   const [syncing, setSyncing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -181,7 +194,7 @@ export function IntegrationsPage() {
     <div>
       <PageHeader
         title="Integrations"
-        description="Read the events of an ENT, a student portal or an administration system. Events in a room become reservations on the doors and screens, and the people they name show as busy while they are in one."
+        description="Connect an ENT, a student portal or an administration system and choose what it does: set up the rooms of the campus, and read its events, which become reservations on the doors and screens and show the people they name as busy."
         actions={
           isAdmin && (
             <Button onClick={() => setEditing("new")} disabled={!plugins.data}>
@@ -210,7 +223,8 @@ export function IntegrationsPage() {
                   <div>
                 <div className="font-medium">{i.name}</div>
                 <div className="text-xs text-muted-foreground">
-                  {i.pluginLabel} · every {i.intervalMinutes} min · {i.horizonDays} days ahead {!i.enabled && <Badge variant="muted">Paused</Badge>}
+                  {i.pluginLabel} · every {i.intervalMinutes} min{i.features.includes("agenda") && ` · ${i.horizonDays} days ahead`} {!i.enabled && <Badge variant="muted">Paused</Badge>}{" "}
+                  {i.pluginDisabled && <Badge variant="muted">Switched off on this server</Badge>}
                 </div>
                   </div>
                 </div>
@@ -229,10 +243,18 @@ export function IntegrationsPage() {
               <TableCell className="text-sm">
                 {i.lastSummary ? (
                   <>
-                    <div>
-                      {i.lastSummary.fetched} events · {i.lastSummary.reservations} reservations
-                    </div>
-                    <div className="text-xs text-muted-foreground">
+                    {i.lastSummary.rooms && (
+                      <div>
+                        {i.lastSummary.rooms.fetched} rooms · {i.lastSummary.rooms.created} made · {i.lastSummary.rooms.updated} updated
+                        {i.lastSummary.rooms.skipped > 0 && ` · ${i.lastSummary.rooms.skipped} skipped`}
+                      </div>
+                    )}
+                    {i.features.includes("agenda") && (
+                      <div>
+                        {i.lastSummary.fetched} events · {i.lastSummary.reservations} reservations
+                      </div>
+                    )}
+                    <div className={i.features.includes("agenda") ? "text-xs text-muted-foreground" : "hidden"}>
                       {i.lastSummary.linkedPeople} people linked · {i.lastSummary.registeredPeople} registered{i.lastSummary.createdRooms > 0 && ` · ${i.lastSummary.createdRooms} rooms created`}
                     </div>
                     {i.lastSummary.unmatchedLocations.length > 0 && (
@@ -252,12 +274,17 @@ export function IntegrationsPage() {
               <TableCell>
                 {isAdmin && (
                   <div className="flex justify-end gap-1">
-                    <Button variant="ghost" size="icon" aria-label={`Read ${i.name} now`} title="Read now" disabled={syncing === i.id} onClick={() => void syncNow(i)}>
+                    <Button variant="ghost" size="icon" aria-label={`Read ${i.name} now`} title="Read now" disabled={syncing === i.id || i.pluginDisabled} onClick={() => void syncNow(i)}>
                       <RefreshCw className={syncing === i.id ? "animate-spin" : ""} />
                     </Button>
                     <Button variant="ghost" size="icon" aria-label={`Rooms of ${i.name}`} title="Match places to rooms" onClick={() => setPlacesOf(i)}>
                       <DoorOpen />
                     </Button>
+                    {i.features.includes("agenda") && (
+                      <Button variant="ghost" size="icon" aria-label={`Staff suggested by ${i.name}`} title="Staff to register" onClick={() => setStaffOf(i)}>
+                        <UserPlus />
+                      </Button>
+                    )}
                     <Button variant="ghost" size="icon" aria-label={`Edit ${i.name}`} title="Edit" onClick={() => setEditing(i)}>
                       <Pencil />
                     </Button>
@@ -319,6 +346,7 @@ export function IntegrationsPage() {
         </TableBody>
       </Table>
 
+      {staffOf && <StaffDialog integration={staffOf} onClose={() => setStaffOf(null)} />}
       {placesOf && (
         <PlacesDialog
           integration={placesOf}
@@ -345,8 +373,11 @@ export function IntegrationsPage() {
 }
 
 function EditDialog({ plugins, existing, onClose, onSaved }: { plugins: Plugin[]; existing: Integration | null; onClose: () => void; onSaved: () => void }) {
-  const [pluginId, setPluginId] = useState(existing?.plugin ?? plugins[0]!.id);
+  // A switched-off plugin is shown but cannot be picked for a new integration.
+  const [pluginId, setPluginId] = useState(existing?.plugin ?? plugins.find((p) => !p.disabled)?.id ?? plugins[0]!.id);
   const plugin = plugins.find((p) => p.id === pluginId) ?? plugins[0]!;
+  const [features, setFeatures] = useState<string[]>(existing?.features ?? plugin.features.filter((f) => f.defaultOn).map((f) => f.id));
+  const agendaOn = features.includes("agenda");
   const [name, setName] = useState(existing?.name ?? "");
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(existing?.config ?? {}).map(([k, v]) => [k, String(v)])));
   const [enabled, setEnabled] = useState(existing?.enabled ?? true);
@@ -364,7 +395,12 @@ function EditDialog({ plugins, existing, onClose, onSaved }: { plugins: Plugin[]
     setError(null);
     // A secret left empty on an existing integration is kept as it is.
     const config = Object.fromEntries(Object.entries(values).filter(([, v]) => v !== ""));
-    const body = { name, enabled, intervalMinutes: interval, horizonDays: horizon, autoRegister, registerService: service || null, roomAliases: textToAliases(aliases), config };
+    if (features.length === 0) {
+      setError("Turn on at least one feature");
+      setBusy(false);
+      return;
+    }
+    const body = { name, enabled, features, intervalMinutes: interval, horizonDays: horizon, autoRegister, registerService: service || null, roomAliases: textToAliases(aliases), config };
     try {
       if (existing) await api(`/integrations/${existing.id}`, { method: "PATCH", body });
       else await api("/integrations", { body: { plugin: pluginId, ...body } });
@@ -388,10 +424,18 @@ function EditDialog({ plugins, existing, onClose, onSaved }: { plugins: Plugin[]
               <legend className="mb-2 text-sm leading-none font-medium">Platform</legend>
               <div role="radiogroup" aria-label="Platform" className="grid gap-2 sm:grid-cols-2">
                 {plugins.map((p) => (
-                  <label key={p.id} className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition-colors hover:bg-accent/40 has-[:checked]:border-primary/60 has-[:checked]:bg-accent/50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40">
-                    <input type="radio" name="platform" className="sr-only" checked={p.id === pluginId} onChange={() => setPluginId(p.id)} />
+                  <label key={p.id} className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition-colors hover:bg-accent/40 has-[:checked]:border-primary/60 has-[:checked]:bg-accent/50 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40">
+                    <input
+                      type="radio"
+                      name="platform"
+                      className="sr-only"
+                      checked={p.id === pluginId}
+                      disabled={p.disabled}
+                      onChange={() => (setPluginId(p.id), setFeatures(p.features.filter((f) => f.defaultOn).map((f) => f.id)))}
+                    />
                     <PluginIcon id={p.id} />
                     <span className="font-medium">{p.label}</span>
+                    {p.disabled && <Badge variant="muted">Switched off</Badge>}
                   </label>
                 ))}
               </div>
@@ -412,18 +456,42 @@ function EditDialog({ plugins, existing, onClose, onSaved }: { plugins: Plugin[]
               </Field>
             );
           })}
+          <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
+            <legend className="px-1 text-sm font-medium">What it does</legend>
+            {plugin.features.map((f) => (
+              <label key={f.id} className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 accent-[var(--primary)]"
+                  checked={features.includes(f.id)}
+                  onChange={(e) => setFeatures((all) => (e.target.checked ? [...all, f.id] : all.filter((id) => id !== f.id)))}
+                />
+                <span>
+                  <span className="font-medium">{f.label}.</span> {f.description}
+                </span>
+              </label>
+            ))}
+            {existing && existing.features.includes("agenda") && !agendaOn && (
+              <p role="status" className="text-xs text-muted-foreground">
+                Turning the agenda off removes the events it read and the reservations they made.
+              </p>
+            )}
+          </fieldset>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Read every" htmlFor="i-interval" hint="Minutes, 5 at least.">
               <Input id="i-interval" type="number" min={5} max={1440} required value={interval} onChange={(e) => setIntervalMinutes(Number(e.target.value))} />
             </Field>
-            <Field label="Days ahead" htmlFor="i-horizon" hint="Counted from the start of today.">
-              <Input id="i-horizon" type="number" min={1} max={90} required value={horizon} onChange={(e) => setHorizon(Number(e.target.value))} />
-            </Field>
+            {agendaOn && (
+              <Field label="Days ahead" htmlFor="i-horizon" hint="Counted from the start of today.">
+                <Input id="i-horizon" type="number" min={1} max={90} required value={horizon} onChange={(e) => setHorizon(Number(e.target.value))} />
+              </Field>
+            )}
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
             Read this portal automatically
           </label>
+          {agendaOn && (
           <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
             <legend className="px-1 text-sm font-medium">People named by an event</legend>
             <label className="flex items-start gap-2 text-sm">
@@ -443,9 +511,12 @@ function EditDialog({ plugins, existing, onClose, onSaved }: { plugins: Plugin[]
               </Select>
             </Field>
           </fieldset>
+          )}
+          {agendaOn && (
           <Field label="Room aliases" htmlFor="i-aliases" hint="For a place the portal names differently from a room here, one per line: “Salle 8 = B2-104”. A room whose name or code is the same needs none.">
             <textarea id="i-aliases" rows={4} value={aliases} onChange={(e) => setAliases(e.target.value)} className="w-full rounded-lg border border-input bg-background px-3 py-2 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
           </Field>
+          )}
           <ErrorText>{error}</ErrorText>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onClose}>
@@ -639,4 +710,123 @@ function PlacesDialog({ integration, canConfigure, onClose }: { integration: Int
     if (!saved || (buildingId && buildingId !== integration.autoCreateBuildingId && canConfigure)) await saveAuto();
     await choose(place, { action: "create" });
   }
+}
+
+interface Suggestion {
+  email: string;
+  name: string;
+  events: number;
+  nextEvent: string | null;
+  external: boolean;
+}
+
+/**
+ * People the agenda names who have no account here. Tick the ones to register (they get no way to sign in, and are listed on the
+ * Faculty screens under the chosen service, with their events showing them as busy), or leave them out: they are not suggested again.
+ */
+function StaffDialog({ integration, onClose }: { integration: Integration; onClose: () => void }) {
+  const loaded = useFetch<{ items: Suggestion[]; dismissed: number }>(`/integrations/${integration.id}/staff-suggestions`);
+  const [result, setResult] = useState<{ items: Suggestion[]; dismissed: number } | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [service, setService] = useState<Service | "">(integration.registerService ?? "pedagogical");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const data = result ?? loaded.data;
+  const items = data?.items ?? [];
+
+  async function decide(body: object) {
+    setBusy(true);
+    setError(null);
+    try {
+      setResult(await api(`/integrations/${integration.id}/staff-suggestions`, { body }));
+      setPicked(new Set());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const toggle = (email: string) => setPicked((all) => (all.delete(email) ? new Set(all) : new Set(all).add(email)));
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Staff named by “{integration.name}”</DialogTitle>
+          <DialogDescription>People its events name who have no account here, most often named first. Register the ones who belong on the Faculty screens.</DialogDescription>
+        </DialogHeader>
+        <ErrorText>{error ?? loaded.error}</ErrorText>
+        <div className="max-h-[45vh] overflow-y-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-10" />
+                <TableHead>Person</TableHead>
+                <TableHead>Upcoming events</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {items.map((s) => (
+                <TableRow key={s.email}>
+                  <TableCell>
+                    <input type="checkbox" className="size-4 accent-[var(--primary)]" aria-label={`Select ${s.name}`} checked={picked.has(s.email)} onChange={() => toggle(s.email)} />
+                  </TableCell>
+                  <TableCell>
+                    <div className="font-medium">
+                      {s.name} {s.external && <Badge variant="muted">Outside</Badge>}
+                    </div>
+                    <div className="font-mono text-xs text-muted-foreground">{s.email}</div>
+                  </TableCell>
+                  <TableCell className="text-sm">
+                    {s.events}
+                    {s.nextEvent && <div className="text-xs text-muted-foreground">next {time(s.nextEvent)}</div>}
+                  </TableCell>
+                </TableRow>
+              ))}
+              {!loaded.loading && items.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={3} className="py-8 text-center text-muted-foreground">
+                    Nobody to suggest. Everyone the agenda names already has an account.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+        <Field label="List them on the Faculty screens under" htmlFor="s-service">
+          <Select id="s-service" value={service} onChange={(e) => setService(e.target.value as Service | "")}>
+            <option value="">Not listed</option>
+            {SERVICES.map((s) => (
+              <option key={s} value={s}>
+                {SERVICE_LABEL[s]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <DialogFooter className="sm:justify-between">
+          <div className="flex gap-1">
+            <Button type="button" variant="ghost" size="sm" disabled={busy || items.length === 0} onClick={() => setPicked(new Set(picked.size === items.length ? [] : items.map((s) => s.email)))}>
+              {picked.size === items.length && items.length > 0 ? "Select none" : "Select all"}
+            </Button>
+            {data && data.dismissed > 0 && (
+              <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void decide({ action: "restore" })}>
+                Bring back {data.dismissed} left out
+              </Button>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" disabled={busy || picked.size === 0} onClick={() => void decide({ action: "dismiss", emails: [...picked] })}>
+              Leave out
+            </Button>
+            <Button type="button" disabled={busy || picked.size === 0} onClick={() => void decide({ action: "accept", emails: [...picked], service: service || null })}>
+              Register {picked.size > 0 ? picked.size : ""}
+            </Button>
+            <Button type="button" variant="ghost" onClick={onClose}>
+              Close
+            </Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
 }

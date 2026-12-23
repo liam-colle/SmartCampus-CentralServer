@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "user:create": "tsx src/scripts/create-user.ts",
     "keys:generate": "tsx src/scripts/generate-key.ts",
+    "rooms:purge": "tsx src/scripts/purge-rooms.ts",
     "test": "vitest run"
   },
   "dependencies": {

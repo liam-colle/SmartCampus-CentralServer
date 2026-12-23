@@ -10,8 +10,9 @@ import { beginSetup, completeChallenge, disable, enable, hasTwoFactor, regenerat
 import { endSession, sessionPolicy, startSession } from "../auth/sessions.js";
 import { config } from "../config.js";
 import { HttpError } from "../lib/errors.js";
+import { recordAudit } from "../lib/audit.js";
 import { passwordSchema } from "../lib/http.js";
-import { UserModel, toPublicUser } from "../models/user.js";
+import { UserModel, roleOf, toPublicUser, type Group } from "../models/user.js";
 
 export const authRouter = Router();
 
@@ -133,15 +134,30 @@ authRouter.post("/logout", async (req, res) => {
   res.status(204).end();
 });
 
-// --- Microsoft Azure SSO (scaffold, see auth/providers/azure.ts) -------------------------
+// --- Microsoft Entra ID sign-in (see auth/providers/azure.ts) --------------------------
 
 authRouter.get("/azure/login", async (req, res) => {
   res.redirect(await azureProvider.getAuthorizationUrl(req, res));
 });
 
+/** The browser lands here from Microsoft, so a failure is a page to show, not JSON: the login page reads `sso_error`. */
+const loginPageWith = (error: string) => `${config.APP_URL.replace(/\/$/, "")}/login?sso_error=${encodeURIComponent(error)}`;
+
 authRouter.get("/azure/callback", async (req, res) => {
-  const profile = await azureProvider.handleCallback(req, res);
-  const user = await resolveExternalUser(profile, { autoProvision: config.AZURE_AUTO_PROVISION });
-  await startSession(req, res, user, "azure");
-  res.redirect(config.APP_URL);
+  try {
+    const profile = await azureProvider.handleCallback(req, res);
+    const user = await resolveExternalUser(profile, { autoProvision: config.AZURE_AUTO_PROVISION });
+    // Microsoft has already asked for its own second factor, so for an administrator it stands in for ours at sign-in. Anything
+    // that needs a code (an emergency, an API key) still asks for one: that check is made per action, never at sign-in.
+    // Anyone else who turned a second factor on keeps it, and signs in with their password and code.
+    if (hasTwoFactor(user) && roleOf(user.groups as Group[]) !== "admin") {
+      throw new HttpError(403, "This account uses a second factor: sign in with your password and code", "sso_use_password");
+    }
+    await startSession(req, res, user, "azure");
+    await recordAudit({ id: user.id, name: user.name }, "auth.sso.login", { type: "user", id: user.id }, { provider: "azure" });
+    res.redirect(config.APP_URL);
+  } catch (err) {
+    if (!(err instanceof HttpError)) throw err;
+    res.redirect(loginPageWith(err.code ?? "sso_failed"));
+  }
 });
