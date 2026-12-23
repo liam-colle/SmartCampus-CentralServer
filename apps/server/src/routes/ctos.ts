@@ -2,6 +2,7 @@ import { ANNOUNCE_PRIORITIES, CTOS_ALARMS, CTOS_FRAME_MAX_BASE64, ctosHeader, ct
 import express, { Router, type NextFunction, type Request, type Response } from "express";
 import { config } from "../config.js";
 import { waitForSignals } from "../domain/ctosSignals.js";
+import { answerCtosRequest, waitForRequests } from "../domain/ctosRequests.js";
 import { storeMediaAsset } from "../domain/assets.js";
 import { z } from "zod";
 import { actorOfLink, authenticateCtosLink, isCtosEnabled, type AuthenticatedLink } from "../domain/ctosLink.js";
@@ -250,4 +251,20 @@ ctosRouter.post("/signal/close", (req, res) => {
 ctosRouter.get("/signals", async (req, res) => {
   const wait = Math.min(Math.max(Number(req.query.wait) || 0, 0), 25);
   res.json({ signals: await waitForSignals(wait * 1000) });
+});
+
+/** What visitors asked of ctOS on a door unit (directions, a question for the AI, other help). Held up to `wait` seconds when there is nothing yet. */
+ctosRouter.get("/requests", async (req, res) => {
+  const wait = Math.min(Math.max(Number(req.query.wait) || 0, 0), 25);
+  res.json({ requests: await waitForRequests(wait * 1000) });
+});
+
+/**
+ * ctOS says it dealt with a request (the answer itself is a screen opened on the door) or that it cannot. The terminal that asked
+ * is told, so it stops waiting.
+ */
+ctosRouter.post("/requests/:id/answer", (req, res) => {
+  const input = z.object({ state: z.enum(["answered", "declined"]), message: z.string().trim().max(200).optional() }).strict().parse(req.body);
+  answerCtosRequest(String(req.params.id), input.state, input.message);
+  res.status(204).end();
 });

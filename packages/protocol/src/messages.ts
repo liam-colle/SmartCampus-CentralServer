@@ -404,6 +404,51 @@ export const ctosRtcClose = msg("ctos.rtc.close", z.object({ castId: z.string().
 export const deviceRtcAnswer = msg("ctos.rtc.answer", z.object({ castId: z.string().min(1).max(64), sdp: rtcSdp }));
 export const deviceRtcFailed = msg("ctos.rtc.failed", z.object({ castId: z.string().min(1).max(64), reason: z.string().max(200) }));
 
+/**
+ * What a door unit may ask ctOS for, when the ctOS integration is on. `directions` is how to get to a place and is open to
+ * everyone; `ask` (a question for the AI) and `help` (anything else ctOS can do) are advanced: they need the card of an
+ * administrator or operator, checked by the server like an announcement.
+ */
+export const CTOS_REQUEST_KINDS = ["directions", "ask", "help"] as const;
+export type CtosRequestKind = (typeof CTOS_REQUEST_KINDS)[number];
+export const CTOS_REQUEST_LIMITS = { text: 200, places: 200, label: 60 } as const;
+
+/** What a terminal offers its visitors: absent when ctOS is off, so a campus without ctOS shows nothing of it. */
+export const ctosHelp = z
+  .object({
+    kinds: z.array(z.enum(CTOS_REQUEST_KINDS)).max(CTOS_REQUEST_KINDS.length),
+    /** The places directions can be asked to (the rooms of the campus), so the terminal needs no list of its own. */
+    places: z.array(z.object({ id: z.string().min(1).max(40), label: z.string().max(CTOS_REQUEST_LIMITS.label) })).max(CTOS_REQUEST_LIMITS.places),
+  })
+  .strict();
+export type CtosHelp = z.infer<typeof ctosHelp>;
+
+export const ctosHelpSet = msg("ctos.help.set", z.object({ help: ctosHelp.nullable() }));
+
+/** Where a request to ctOS stands. `sent` and `refused` answer the request at once; `answered` and `declined` come from ctOS. Never queued. */
+export const ctosRequestResult = msg(
+  "ctos.request.result",
+  z.object({
+    ref: z.string().regex(ULID_REGEX),
+    state: z.enum(["sent", "refused", "answered", "declined"]),
+    message: z.string().max(200).optional(),
+  }),
+);
+
+/** A visitor's request to ctOS. The id of this message is the id of the request. */
+export const deviceCtosRequest = msg(
+  "ctos.request",
+  z
+    .object({
+      kind: z.enum(CTOS_REQUEST_KINDS),
+      /** `directions`: the id of the place, from the terminal's own list. */
+      destination: z.string().min(1).max(40).optional(),
+      /** `ask` and `help`: what is asked. */
+      text: z.string().trim().min(1).max(CTOS_REQUEST_LIMITS.text).optional(),
+    })
+    .strict(),
+);
+
 /** More strokes on the screen that has this id. Ignored for another id. */
 export const ctosScreenDraw = msg(
   "ctos.screen.draw",
@@ -541,6 +586,8 @@ export const maintenanceMenu = z.object({
   canRevoke: z.boolean(),
   /** Whether the person may make a live announcement from this terminal. */
   canAnnounce: z.boolean().optional(),
+  /** Whether the person may use the advanced help of ctOS (asking its AI, other help) from this terminal. */
+  canAskCtos: z.boolean().optional(),
 });
 
 /**
@@ -682,6 +729,8 @@ export const serverMessage = z.discriminatedUnion("type", [
   ctosRtcClose,
   ctosScreenDraw,
   ctosScreenClear,
+  ctosHelpSet,
+  ctosRequestResult,
   deviceRestart,
   accessAclSync,
   doorModeSet,
@@ -717,6 +766,7 @@ export const deviceMessage = z.discriminatedUnion("type", [
   deviceCallAudio,
   deviceRtcAnswer,
   deviceRtcFailed,
+  deviceCtosRequest,
 ]);
 
 export type ServerMessage = z.infer<typeof serverMessage>;
@@ -743,6 +793,7 @@ export const COMMAND_TYPES = [
   "ctos.screen.set",
   "ctos.screen.draw",
   "ctos.screen.clear",
+  "ctos.help.set",
   "device.restart",
   "access.acl.sync",
   "door.mode.set",

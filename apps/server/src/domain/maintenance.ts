@@ -49,6 +49,15 @@ export async function announcer(deviceId: string, now = Date.now()): Promise<{ o
   return { ok: true, actor: { id: grant.userId, name: grant.userName } };
 }
 
+/**
+ * Whether the person whose card opened the menu on this terminal may use the advanced help of ctOS: the same card and the same
+ * rule as an announcement (an administrator or an operator, still so now), but the answer is just the person, no stream starts.
+ */
+export async function ctosClearance(deviceId: string, now = Date.now()): Promise<{ ok: true; actor: { id: string; name: string } } | { ok: false; error: string }> {
+  const who = await announcer(deviceId, now);
+  return who.ok ? who : { ok: false, error: "Present your card again to use this" };
+}
+
 /** The menu shown with an accepted card: every status the person may choose, and whether they may revoke. */
 export async function menuFor(groups: readonly Group[]) {
   const statuses = await RoomStatusModel.find({}, { key: 1, label: 1, color: 1, icon: 1 }).sort({ builtIn: -1, label: 1 }).lean();
@@ -56,6 +65,7 @@ export async function menuFor(groups: readonly Group[]) {
     statuses: statuses.map((s) => ({ key: s.key, label: s.label, color: s.color, icon: s.icon })),
     canRevoke: roleOf(groups as Group[]) === "admin",
     canAnnounce: roleOf(groups as Group[]) !== "staff",
+    canAskCtos: roleOf(groups as Group[]) !== "staff",
   };
 }
 

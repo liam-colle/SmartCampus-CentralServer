@@ -20,6 +20,7 @@ const STATE_COMMAND_TYPES: readonly CommandType[] = [
   "reservations.set",
   "audio.settings.set",
   "registration.mode.set",
+  "ctos.help.set",
   "access.acl.sync",
   "door.mode.set",
 ];
@@ -84,6 +85,7 @@ async function updateDesiredFor(deviceId: string, type: CommandType, payload: Re
   else if (type === "registration.mode.set") await patchDesired(deviceId, { registration: payload.active ? payload : null });
   else if (type === "emergency.set") await patchDesired(deviceId, { emergency: payload });
   else if (type === "emergency.clear") await patchDesired(deviceId, { emergency: null });
+  else if (type === "ctos.help.set") await patchDesired(deviceId, { ctosHelp: payload.help });
   else if (type === "ctos.screen.set") await patchDesired(deviceId, { ctosScreen: payload });
   else if (type === "ctos.screen.clear") await patchDesired(deviceId, { ctosScreen: null });
   else if (type === "ctos.screen.draw") await drawOnDesired(deviceId, payload);

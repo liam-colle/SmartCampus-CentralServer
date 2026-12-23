@@ -28,17 +28,23 @@ export async function sendPasswordLink(user: UserDoc, purpose: Purpose): Promise
   });
 
   const link = `${config.APP_URL}/reset-password?token=${token}`;
+  // A mail has no request to ask the language of: it is written in the server's.
+  const fr = config.DEFAULT_LOCALE === "fr";
   if (purpose === "invite") {
     await sendMail(
       user.email,
-      "Your SmartCampus account",
-      `Hello ${user.name},\n\nAn account was created for you on SmartCampus. Choose your password here:\n${link}\n\nThis link is valid for ${config.INVITE_TTL_HOURS} hours.`,
+      fr ? "Votre compte SmartCampus" : "Your SmartCampus account",
+      fr
+        ? `Bonjour ${user.name},\n\nUn compte a été créé pour vous sur SmartCampus. Choisissez votre mot de passe ici :\n${link}\n\nCe lien est valable ${config.INVITE_TTL_HOURS} heures.`
+        : `Hello ${user.name},\n\nAn account was created for you on SmartCampus. Choose your password here:\n${link}\n\nThis link is valid for ${config.INVITE_TTL_HOURS} hours.`,
     );
   } else {
     await sendMail(
       user.email,
-      "Reset your SmartCampus password",
-      `Hello ${user.name},\n\nUse this link to choose a new password:\n${link}\n\nIt is valid for ${config.RESET_TOKEN_TTL_MINUTES} minutes. If you did not ask for this, ignore this message.`,
+      fr ? "Réinitialisez votre mot de passe SmartCampus" : "Reset your SmartCampus password",
+      fr
+        ? `Bonjour ${user.name},\n\nUtilisez ce lien pour choisir un nouveau mot de passe :\n${link}\n\nIl est valable ${config.RESET_TOKEN_TTL_MINUTES} minutes. Si vous n'en êtes pas à l'origine, ignorez ce message.`
+        : `Hello ${user.name},\n\nUse this link to choose a new password:\n${link}\n\nIt is valid for ${config.RESET_TOKEN_TTL_MINUTES} minutes. If you did not ask for this, ignore this message.`,
     );
   }
 }

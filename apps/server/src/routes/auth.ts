@@ -31,7 +31,7 @@ const credentials = z.object({
 
 /** Which login methods the frontend should offer. */
 authRouter.get("/providers", (_req, res) => {
-  res.json({ local: true, azure: azureProvider.enabled });
+  res.json({ local: true, azure: azureProvider.enabled, locale: config.DEFAULT_LOCALE });
 });
 
 authRouter.get("/me", requireAuth, (req, res) => {

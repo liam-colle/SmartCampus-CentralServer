@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth, requireRole, requireSession } from "../auth/middleware.js";
 import { requireCodeFor } from "../auth/twoFactor.js";
+import { refreshCtosHelp } from "../domain/ctosHelp.js";
 import { createCtosLink, isCtosEnabled, revokeCtosLink, setCtosEnabled } from "../domain/ctosLink.js";
 import { HttpError } from "../lib/errors.js";
 import { CtosLinkModel, ctosLinkDto } from "../models/ctosLink.js";
@@ -28,6 +29,8 @@ ctosLinkRouter.put("/enabled", async (req, res) => {
   const { enabled, twoFactorCode } = enabledInput.parse(req.body);
   if (enabled) await requireFreshCode(req.user!.id, "turn on the ctOS integration", twoFactorCode);
   await setCtosEnabled(enabled, req.user!);
+  // The door units offer ctOS only while it is on: tell them now, not at the next refresh.
+  await refreshCtosHelp();
   res.json({ enabled });
 });
 
@@ -38,10 +41,12 @@ ctosLinkRouter.post("/", async (req, res) => {
   const { twoFactorCode, ...input } = createInput.parse(req.body);
   await requireFreshCode(req.user!.id, "create a ctOS link", twoFactorCode);
   const { link, token } = await createCtosLink(input, req.user!);
+  await refreshCtosHelp();
   res.status(201).json({ ...ctosLinkDto(link), token });
 });
 
 ctosLinkRouter.delete("/:id", async (req, res) => {
   await revokeCtosLink(String(req.params.id), req.user!);
+  await refreshCtosHelp();
   res.status(204).end();
 });

@@ -163,6 +163,8 @@ export async function desiredState(deviceId: string): Promise<Record<string, unk
   // A reader that was offline when its registration window closed must not wake up in that mode.
   const registration = desired.registration as { expiresAt?: number } | null | undefined;
   if (registration?.expiresAt !== undefined && registration.expiresAt <= Date.now()) desired.registration = null;
+  // The language of the campus, so terminals speak it without being set up one by one.
+  desired.locale = config.DEFAULT_LOCALE;
   return desired;
 }
 

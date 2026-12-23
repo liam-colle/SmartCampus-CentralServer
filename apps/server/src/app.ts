@@ -7,6 +7,7 @@ import { ZodError } from "zod";
 import { attachUser, enforceAdminTwoFactor, sameOriginGuard } from "./auth/middleware.js";
 import { config, isProd } from "./config.js";
 import { HttpError } from "./lib/errors.js";
+import { localeOf, translate } from "./lib/i18n.js";
 import { accessRouter } from "./routes/access.js";
 import { announcementTemplatesRouter } from "./routes/announcementTemplates.js";
 import { announcementsRouter } from "./routes/announcements.js";
@@ -117,24 +118,25 @@ export function createApp(options: { serverPublicKey?: string } = {}) {
     });
   }
 
-  const onError: ErrorRequestHandler = (err, _req, res, _next) => {
+  const onError: ErrorRequestHandler = (err, req, res, _next) => {
+    const say = (message: string) => translate(message, localeOf(req));
     if (err instanceof ZodError) {
       const first = err.issues[0];
       const where = first?.path.join(".");
       res.status(400).json({
-        error: first ? `${where ? where + ": " : ""}${first.message}` : "Invalid request",
+        error: say(first ? `${where ? where + ": " : ""}${first.message}` : "Invalid request"),
         details: err.flatten().fieldErrors,
       });
     } else if (typeof err === "object" && err && "code" in err && err.code === 11000) {
-      res.status(409).json({ error: "An entry with the same unique value already exists" });
+      res.status(409).json({ error: say("An entry with the same unique value already exists") });
     } else if (isBodyParserError(err)) {
       // Why: body-parser throws http-errors (e.g. 413 for an oversized upload) that must not turn into a 500.
-      res.status(err.status).json({ error: err.status === 413 ? "The request body is too large" : "Invalid request body" });
+      res.status(err.status).json({ error: say(err.status === 413 ? "The request body is too large" : "Invalid request body") });
     } else if (err instanceof HttpError) {
-      res.status(err.status).json({ error: err.message, ...(err.code && { code: err.code }) });
+      res.status(err.status).json({ error: say(err.message), ...(err.code && { code: err.code }) });
     } else {
       console.error(err);
-      res.status(500).json({ error: "Internal server error" });
+      res.status(500).json({ error: say("Internal server error") });
     }
   };
   app.use(onError);
