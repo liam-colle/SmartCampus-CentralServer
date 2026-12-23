@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api } from "@/lib/api";
 import { ANNOUNCE_PRIORITIES, PRIORITY_LABEL, timeAgo, type Announcement, type AnnouncePriority, type Page } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
+import { t , ask } from "@/i18n";
 
 export const PriorityBadge = ({ priority }: { priority: AnnouncePriority }) => (
   <Badge variant={priority === "urgent" ? "destructive" : priority === "important" ? "default" : "muted"}>{PRIORITY_LABEL[priority]}</Badge>
@@ -26,7 +27,7 @@ export function AnnouncementsPage() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   async function cancel(a: Announcement) {
-    if (!confirm(`Take "${a.title || a.text.slice(0, 40)}" off ${a.deviceCount} screen${a.deviceCount === 1 ? "" : "s"}?`)) return;
+    if (!ask(`Take "${a.title || a.text.slice(0, 40)}" off ${a.deviceCount} screen${a.deviceCount === 1 ? "" : "s"}?`)) return;
     setActionError(null);
     try {
       await api(`/announcements/${a.id}`, { method: "DELETE" });
@@ -39,12 +40,11 @@ export function AnnouncementsPage() {
   return (
     <div>
       <PageHeader
-        title="Announcements"
-        description="Messages shown on door and faculty screens. Screens hide them by themselves at the expiry time, even when offline."
+        title={t("Announcements")}
+        description={t("Messages shown on door and faculty screens. Screens hide them by themselves at the expiry time, even when offline.")}
         actions={
           <Button onClick={() => setCreating(true)}>
-            <Plus /> New announcement
-          </Button>
+            <Plus />{t("New announcement")}</Button>
         }
       />
       <ErrorText>{list.error ?? actionError}</ErrorText>
@@ -79,7 +79,7 @@ export function AnnouncementsPage() {
               </TableCell>
               <TableCell>
                 {a.state === "active" && (
-                  <Button variant="ghost" size="icon" aria-label="Take off screens" onClick={() => void cancel(a)}>
+                  <Button variant="ghost" size="icon" aria-label={t("Take off screens")} onClick={() => void cancel(a)}>
                     <X />
                   </Button>
                 )}
@@ -89,8 +89,7 @@ export function AnnouncementsPage() {
           {!list.loading && list.data?.items.length === 0 && (
             <TableRow>
               <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
-                <Megaphone className="mx-auto mb-2 size-6" /> No announcement yet.
-              </TableCell>
+                <Megaphone className="mx-auto mb-2 size-6" />{t("No announcement yet.")}</TableCell>
             </TableRow>
           )}
         </TableBody>
@@ -143,10 +142,10 @@ function AnnouncementDialog({ onClose, onSent }: { onClose: () => void; onSent: 
             id="a-template"
             onPick={(t) => setForm((f) => ({ ...f, title: t.title, text: t.text, priority: t.priority }))}
           />
-          <Field label="Title (optional)" htmlFor="a-title">
+          <Field label={t("Title (optional)")} htmlFor="a-title">
             <Input id="a-title" maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           </Field>
-          <Field label="Message" htmlFor="a-text">
+          <Field label={t("Message")} htmlFor="a-text">
             <textarea
               id="a-text"
               required
@@ -158,7 +157,7 @@ function AnnouncementDialog({ onClose, onSent }: { onClose: () => void; onSent: 
             />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Priority" htmlFor="a-priority">
+            <Field label={t("Priority")} htmlFor="a-priority">
               <Select id="a-priority" value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value as AnnouncePriority })}>
                 {ANNOUNCE_PRIORITIES.map((p) => (
                   <option key={p} value={p}>
@@ -167,20 +166,16 @@ function AnnouncementDialog({ onClose, onSent }: { onClose: () => void; onSent: 
                 ))}
               </Select>
             </Field>
-            <Field label="Expires (optional)" htmlFor="a-expires" hint="Empty: stays until cancelled.">
+            <Field label={t("Expires (optional)")} htmlFor="a-expires" hint="Empty: stays until cancelled.">
               <Input id="a-expires" type="datetime-local" value={form.expires} onChange={(e) => setForm({ ...form, expires: e.target.value })} />
             </Field>
           </div>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={form.chime} onChange={(e) => setForm({ ...form, chime: e.target.checked })} className="size-4 accent-primary" />
-            Sound the chime of this priority (skipped during quiet hours)
-          </label>
+            <input type="checkbox" checked={form.chime} onChange={(e) => setForm({ ...form, chime: e.target.checked })} className="size-4 accent-primary" />{t("Sound the chime of this priority (skipped during quiet hours)")}</label>
           <TargetPicker value={targets} onChange={setTargets} />
           <ErrorText>{error}</ErrorText>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{t("Cancel")}</Button>
             <Button type="submit" disabled={busy}>
               {busy ? "Sending…" : "Send"}
             </Button>

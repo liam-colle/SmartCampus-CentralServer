@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api } from "@/lib/api";
 import type { Building } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
+import { t , ask } from "@/i18n";
 
 export function BuildingsPage() {
   const { user } = useAuth();
@@ -18,7 +19,7 @@ export function BuildingsPage() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   async function remove(b: Building) {
-    if (!confirm(`Delete building ${b.code} – ${b.name}?`)) return;
+    if (!ask(`Delete building ${b.code} – ${b.name}?`)) return;
     setActionError(null);
     try {
       await api(`/buildings/${b.id}`, { method: "DELETE" });
@@ -31,11 +32,10 @@ export function BuildingsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">Buildings</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Buildings")}</h1>
         {editable && (
           <Button onClick={() => setEditing("new")}>
-            <Plus /> Add building
-          </Button>
+            <Plus />{t("Add building")}</Button>
         )}
       </div>
       <ErrorText>{error ?? actionError}</ErrorText>
@@ -46,7 +46,7 @@ export function BuildingsPage() {
             <TableHead>Code</TableHead>
             <TableHead>Name</TableHead>
             <TableHead>Address</TableHead>
-            <TableHead className="text-right">Rooms</TableHead>
+            <TableHead className="text-right">{t("Rooms")}</TableHead>
             {editable && <TableHead className="w-24" />}
           </TableRow>
         </TableHeader>
@@ -73,9 +73,7 @@ export function BuildingsPage() {
           ))}
           {!loading && data?.items.length === 0 && (
             <TableRow>
-              <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
-                No buildings yet.
-              </TableCell>
+              <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">{t("No buildings yet.")}</TableCell>
             </TableRow>
           )}
         </TableBody>
@@ -123,20 +121,18 @@ function BuildingDialog({ building, onClose, onSaved }: { building: Building | n
           <DialogTitle>{building ? "Edit building" : "New building"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          <Field label="Code" htmlFor="b-code" hint="Short unique identifier, e.g. A">
+          <Field label={t("Code")} htmlFor="b-code" hint="Short unique identifier, e.g. A">
             <Input id="b-code" required maxLength={20} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
           </Field>
-          <Field label="Name" htmlFor="b-name">
+          <Field label={t("Name")} htmlFor="b-name">
             <Input id="b-name" required maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </Field>
-          <Field label="Address" htmlFor="b-address">
+          <Field label={t("Address")} htmlFor="b-address">
             <Input id="b-address" maxLength={200} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
           </Field>
           <ErrorText>{error}</ErrorText>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{t("Cancel")}</Button>
             <Button type="submit" disabled={busy}>
               {busy ? "Saving…" : "Save"}
             </Button>

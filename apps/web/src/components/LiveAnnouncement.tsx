@@ -5,6 +5,7 @@ import { emptyTargetState, TargetPicker, toTargets, type TargetState } from "@/c
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Downsampler, toFrames } from "@/lib/pcm";
+import { t } from "@/i18n";
 
 type Phase = "idle" | "connecting" | "live";
 
@@ -127,8 +128,7 @@ export function LiveAnnouncement() {
         <div className="flex items-center gap-3">
           {live ? (
             <Button type="button" variant="destructive" onClick={() => stopRef.current()}>
-              <Square /> Stop
-            </Button>
+              <Square />{t("Stop")}</Button>
           ) : (
             <Button type="button" disabled={phase === "connecting"} onClick={() => void start()}>
               <Mic /> {phase === "connecting" ? "Connecting…" : "Go live"}

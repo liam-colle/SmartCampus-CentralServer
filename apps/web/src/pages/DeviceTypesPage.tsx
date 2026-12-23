@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api } from "@/lib/api";
 import type { DeviceTypeInfo } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
+import { t } from "@/i18n";
 
 export function DeviceTypesPage() {
   const types = useFetch<{ items: DeviceTypeInfo[] }>("/device-types");
@@ -26,7 +27,7 @@ export function DeviceTypesPage() {
 
   return (
     <div>
-      <PageHeader title="Device types" description="What each kind of device can do, who may let it in and when it counts as offline. Only administrators change these settings." />
+      <PageHeader title={t("Device types")} description={t("What each kind of device can do, who may let it in and when it counts as offline. Only administrators change these settings.")} />
       <ErrorText>{types.error ?? error}</ErrorText>
       <Table>
         <TableHeader>
@@ -39,45 +40,43 @@ export function DeviceTypesPage() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {types.data?.items.map((t) => (
-            <TableRow key={t.type}>
+          {types.data?.items.map((dt) => (
+            <TableRow key={dt.type}>
               <TableCell>
-                <div className="font-medium">{t.label}</div>
-                <div className="max-w-sm text-xs whitespace-normal text-muted-foreground">{t.description}</div>
+                <div className="font-medium">{dt.label}</div>
+                <div className="max-w-sm text-xs whitespace-normal text-muted-foreground">{dt.description}</div>
               </TableCell>
               <TableCell>
                 <div className="flex flex-wrap gap-1">
-                  {t.capabilities.map((c) => (
+                  {dt.capabilities.map((c) => (
                     <Badge key={c} variant="muted">
                       {c}
                     </Badge>
                   ))}
                 </div>
               </TableCell>
-              <TableCell>{t.deviceCount}</TableCell>
+              <TableCell>{dt.deviceCount}</TableCell>
               <TableCell>
                 <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={t.enrollmentOpen} disabled={!canChange} onChange={(e) => void save(t.type, { enrollmentOpen: e.target.checked })} className="size-4 accent-primary" />
-                  Open
-                </label>
-                <div className="text-xs text-muted-foreground">Approved by {t.approval === "admins" ? "administrators" : "administrators or operators"}</div>
+                  <input type="checkbox" checked={dt.enrollmentOpen} disabled={!canChange} onChange={(e) => void save(dt.type, { enrollmentOpen: e.target.checked })} className="size-4 accent-primary" />{t("Open")}</label>
+                <div className="text-xs text-muted-foreground">Approved by {dt.approval === "admins" ? "administrators" : "administrators or operators"}</div>
               </TableCell>
               <TableCell>
                 <Input
-                  key={String(t.offlineAlertSeconds)}
+                  key={String(dt.offlineAlertSeconds)}
                   type="number"
                   min={0}
-                  aria-label={`Offline alert delay for ${t.label}`}
-                  placeholder="Server default"
-                  defaultValue={t.offlineAlertSeconds ?? ""}
+                  aria-label={`Offline alert delay for ${dt.label}`}
+                  placeholder={t("Server default")}
+                  defaultValue={dt.offlineAlertSeconds ?? ""}
                   disabled={!canChange}
                   className="w-40"
                   onBlur={(e) => {
                     const next = e.target.value === "" ? null : Number(e.target.value);
-                    if (next !== t.offlineAlertSeconds) void save(t.type, { offlineAlertSeconds: next });
+                    if (next !== dt.offlineAlertSeconds) void save(dt.type, { offlineAlertSeconds: next });
                   }}
                 />
-                <div className="text-xs text-muted-foreground">Empty: server default. 0: never.</div>
+                <div className="text-xs text-muted-foreground">{t("Empty: server default. 0: never.")}</div>
               </TableCell>
             </TableRow>
           ))}

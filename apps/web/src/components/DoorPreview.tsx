@@ -2,6 +2,7 @@ import { WifiOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { StatusIcon } from "@/components/StatusBadge";
 import { DEFAULT_DISPLAY_CONFIG, floorLabel, isInWindow, type AnnouncePriority, type DisplayConfig, type StatusIconName } from "@/lib/types";
+import { t } from "@/i18n";
 
 export interface PreviewRoom {
   code: string;
@@ -91,8 +92,8 @@ export function DoorPreview({
               <div className="grid flex-1 grid-cols-2 gap-[4%]">
                 <RoomBlock room={room} status={status} config={config} theme={theme} now={now} next={next} />
                 <div className="flex flex-col gap-2 overflow-hidden rounded-xl p-[6%]" style={{ backgroundColor: theme.surface }}>
-                  <div style={{ color: theme.muted }}>Announcements</div>
-                  {announcements.length === 0 && <div style={{ color: theme.muted }}>Nothing to show.</div>}
+                  <div style={{ color: theme.muted }}>{t("Announcements")}</div>
+                  {announcements.length === 0 && <div style={{ color: theme.muted }}>{t("Nothing to show.")}</div>}
                   {announcements.slice(0, 3).map((a) => (
                     <Banner key={a.id} announcement={a} color={PRIORITY_COLOR[a.priority] || config.accentColor} />
                   ))}
@@ -108,11 +109,10 @@ export function DoorPreview({
         )}
         {!online && (
           <div className="absolute top-2 right-2 flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] text-white">
-            <WifiOff className="size-3" aria-hidden /> Offline, showing cached state
-          </div>
+            <WifiOff className="size-3" aria-hidden />{t("Offline, showing cached state")}</div>
         )}
       </div>
-      <figcaption className="mt-2 text-xs text-muted-foreground">Preview from the digital twin, updated live while the device reports.</figcaption>
+      <figcaption className="mt-2 text-xs text-muted-foreground">{t("Preview from the digital twin, updated live while the device reports.")}</figcaption>
     </figure>
   );
 }

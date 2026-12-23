@@ -15,6 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api } from "@/lib/api";
 import { formatBytes, timeAgo, type Announcement, type AnnouncePriority, type Asset, type Page } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
+import { t , ask } from "@/i18n";
 
 export function IntercomPage() {
   const assets = useFetch<{ items: Asset[] }>("/assets");
@@ -23,7 +24,7 @@ export function IntercomPage() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   async function remove(a: Asset) {
-    if (!confirm(`Delete the sound "${a.name}"?`)) return;
+    if (!ask(`Delete the sound "${a.name}"?`)) return;
     setActionError(null);
     try {
       await api(`/assets/${a.id}`, { method: "DELETE" });
@@ -35,7 +36,7 @@ export function IntercomPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="InterCom" description="Record or import a sound, or type a text for a voice to read, then play it on the speakers of the screens you choose." />
+      <PageHeader title={t("InterCom")} description={t("Record or import a sound, or type a text for a voice to read, then play it on the speakers of the screens you choose.")} />
 
       <LiveAnnouncement />
 
@@ -49,7 +50,7 @@ export function IntercomPage() {
       />
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-base font-semibold">Sound library</h2>
+        <h2 className="text-base font-semibold">{t("Sound library")}</h2>
         <ErrorText>{assets.error ?? actionError}</ErrorText>
         <Table>
           <TableHeader>
@@ -75,8 +76,7 @@ export function IntercomPage() {
                 <TableCell>
                   <div className="flex justify-end gap-1">
                     <Button size="sm" onClick={() => setBroadcasting(a)}>
-                      <Radio /> Broadcast
-                    </Button>
+                      <Radio />{t("Broadcast")}</Button>
                     <Button variant="ghost" size="icon" aria-label={`Delete ${a.name}`} onClick={() => void remove(a)}>
                       <Trash2 />
                     </Button>
@@ -86,9 +86,7 @@ export function IntercomPage() {
             ))}
             {!assets.loading && assets.data?.items.length === 0 && (
               <TableRow>
-                <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
-                  No sound yet. Record or import one above.
-                </TableCell>
+                <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">{t("No sound yet. Record or import one above.")}</TableCell>
               </TableRow>
             )}
           </TableBody>
@@ -96,7 +94,7 @@ export function IntercomPage() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-base font-semibold">Recent broadcasts</h2>
+        <h2 className="text-base font-semibold">{t("Recent broadcasts")}</h2>
         <Table>
           <TableHeader>
             <TableRow>
@@ -117,9 +115,7 @@ export function IntercomPage() {
             ))}
             {!broadcasts.loading && broadcasts.data?.items.length === 0 && (
               <TableRow>
-                <TableCell colSpan={4} className="py-6 text-center text-muted-foreground">
-                  Nothing broadcast yet.
-                </TableCell>
+                <TableCell colSpan={4} className="py-6 text-center text-muted-foreground">{t("Nothing broadcast yet.")}</TableCell>
               </TableRow>
             )}
           </TableBody>
@@ -191,14 +187,13 @@ function NewSound({ onSaved }: { onSaved: () => void }) {
           <div className="flex flex-wrap items-center gap-3">
             <AudioRecorder onRecorded={(blob) => pick(blob, `Recording ${new Date().toLocaleTimeString()}`)} onError={setError} />
             <Button type="button" variant="outline" onClick={() => fileInput.current?.click()}>
-              <Upload /> Import a file
-            </Button>
+              <Upload />{t("Import a file")}</Button>
             <input
               ref={fileInput}
               type="file"
               accept="audio/*"
               className="sr-only"
-              aria-label="Audio file"
+              aria-label={t("Audio file")}
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) pick(file, file.name.replace(/\.[^.]+$/, ""));
@@ -207,8 +202,8 @@ function NewSound({ onSaved }: { onSaved: () => void }) {
           </div>
           {clip && clipUrl && (
             <div className="flex flex-col gap-4">
-              <audio controls src={clipUrl} className="h-10 w-full max-w-md" aria-label="Preview of the new sound" />
-              <Field label="Name" htmlFor="sound-name">
+              <audio controls src={clipUrl} className="h-10 w-full max-w-md" aria-label={t("Preview of the new sound")} />
+              <Field label={t("Name")} htmlFor="sound-name">
                 <Input id="sound-name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} className="max-w-md" />
               </Field>
               <div>
@@ -256,16 +251,13 @@ function BroadcastDialog({ asset, onClose, onSent }: { asset: Asset; onClose: ()
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <ImportanceField idPrefix="b" value={level} onChange={setLevel} />
           <ChimePicker idPrefix="b" level={level} value={chime} onChange={setChime} />
-          {chime && <p className="text-xs text-muted-foreground">A chime can only be added in front of a WAV recording.</p>}
+          {chime && <p className="text-xs text-muted-foreground">{t("A chime can only be added in front of a WAV recording.")}</p>}
           <TargetPicker value={targets} onChange={setTargets} />
-          <p className="text-sm text-muted-foreground">
-            Screens that are offline play it only if they come back within <Badge variant="muted">5 minutes</Badge>. Devices skip it during their quiet hours.
+          <p className="text-sm text-muted-foreground">{t("Screens that are offline play it only if they come back within")}<Badge variant="muted">5 minutes</Badge>. Devices skip it during their quiet hours.
           </p>
           <ErrorText>{error}</ErrorText>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{t("Cancel")}</Button>
             <Button type="submit" disabled={busy}>
               {busy ? "Sending…" : "Play now"}
             </Button>

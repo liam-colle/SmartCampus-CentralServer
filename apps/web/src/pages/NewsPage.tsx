@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api } from "@/lib/api";
 import { ANNOUNCE_PRIORITIES, PRIORITY_LABEL, type AnnouncePriority, type NewsItem } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
+import { t , ask } from "@/i18n";
 
 /** The news feed of the Faculty screens. The screens that show it, and how, are set up on the Screens page. */
 export function NewsPage() {
@@ -20,7 +21,7 @@ export function NewsPage() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   async function remove(n: NewsItem) {
-    if (!confirm(`Remove "${n.title}" from the Faculty screens?`)) return;
+    if (!ask(`Remove "${n.title}" from the Faculty screens?`)) return;
     setActionError(null);
     try {
       await api(`/faculty/news/${n.id}`, { method: "DELETE" });
@@ -33,12 +34,11 @@ export function NewsPage() {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        title="News"
-        description="Campus news and important notices, shown on the Faculty screens."
+        title={t("News")}
+        description={t("Campus news and important notices, shown on the Faculty screens.")}
         actions={
           <Button onClick={() => setCreating(true)}>
-            <Plus /> New news item
-          </Button>
+            <Plus />{t("New news item")}</Button>
         }
       />
 
@@ -69,7 +69,7 @@ export function NewsPage() {
                 </TableCell>
                 <TableCell className="text-muted-foreground">{new Date(n.publishedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</TableCell>
                 <TableCell>
-                  {n.expired ? <Badge variant="muted">Expired</Badge> : n.expiresAt ? new Date(n.expiresAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : <span className="text-muted-foreground">Never</span>}
+                  {n.expired ? <Badge variant="muted">{t("Expired")}</Badge> : n.expiresAt ? new Date(n.expiresAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : <span className="text-muted-foreground">{t("Never")}</span>}
                 </TableCell>
                 <TableCell>
                   <Button variant="ghost" size="icon" aria-label={`Delete ${n.title}`} onClick={() => void remove(n)}>
@@ -81,8 +81,7 @@ export function NewsPage() {
             {!news.loading && news.data?.items.length === 0 && (
               <TableRow>
                 <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
-                  <Newspaper className="mx-auto mb-2 size-6" /> No news yet.
-                </TableCell>
+                  <Newspaper className="mx-auto mb-2 size-6" />{t("No news yet.")}</TableCell>
               </TableRow>
             )}
           </TableBody>
@@ -129,10 +128,10 @@ function NewsDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
           <DialogTitle>New news item</DialogTitle>
         </DialogHeader>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          <Field label="Title" htmlFor="n-title">
+          <Field label={t("Title")} htmlFor="n-title">
             <Input id="n-title" required maxLength={120} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           </Field>
-          <Field label="Text (optional)" htmlFor="n-text" hint={`${form.text.length} / 400. Screens are read from a distance: keep it short.`}>
+          <Field label={t("Text (optional)")} htmlFor="n-text" hint={`${form.text.length} / 400. Screens are read from a distance: keep it short.`}>
             <textarea
               id="n-text"
               rows={3}
@@ -143,7 +142,7 @@ function NewsDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
             />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Priority" htmlFor="n-priority" hint="Important and urgent items come first.">
+            <Field label={t("Priority")} htmlFor="n-priority" hint="Important and urgent items come first.">
               <Select id="n-priority" value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value as AnnouncePriority })}>
                 {ANNOUNCE_PRIORITIES.map((p) => (
                   <option key={p} value={p}>
@@ -152,15 +151,13 @@ function NewsDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
                 ))}
               </Select>
             </Field>
-            <Field label="Expires (optional)" htmlFor="n-expires">
+            <Field label={t("Expires (optional)")} htmlFor="n-expires">
               <Input id="n-expires" type="datetime-local" value={form.expires} onChange={(e) => setForm({ ...form, expires: e.target.value })} />
             </Field>
           </div>
           <ErrorText>{error}</ErrorText>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{t("Cancel")}</Button>
             <Button type="submit" disabled={busy}>
               {busy ? "Publishing…" : "Publish"}
             </Button>

@@ -3,6 +3,7 @@ import { Field } from "@/components/Field";
 import { Select } from "@/components/ui/select";
 import { floorLabel, type Building, type Device, type Targets } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
+import { t } from "@/i18n";
 
 export type TargetScope = "all" | "buildings" | "floor" | "groups" | "devices";
 
@@ -63,7 +64,7 @@ export function TargetPicker({ value, onChange }: { value: TargetState; onChange
 
   return (
     <div className="flex flex-col gap-3">
-      <Field label="Send to" htmlFor="t-scope">
+      <Field label={t("Send to")} htmlFor="t-scope">
         <Select id="t-scope" value={value.scope} onChange={(e) => set({ scope: e.target.value as TargetScope })}>
           {SCOPES.map((s) => (
             <option key={s.value} value={s.value}>
@@ -87,16 +88,16 @@ export function TargetPicker({ value, onChange }: { value: TargetState; onChange
 
       {value.scope === "floor" && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Select aria-label="Building" value={value.floorBuilding} onChange={(e) => set({ floorBuilding: e.target.value, floor: "" })}>
-            <option value="">Building…</option>
+          <Select aria-label={t("Building")} value={value.floorBuilding} onChange={(e) => set({ floorBuilding: e.target.value, floor: "" })}>
+            <option value="">{t("Building…")}</option>
             {buildings.data?.items.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.code} – {b.name}
               </option>
             ))}
           </Select>
-          <Select aria-label="Floor" value={value.floor} disabled={!value.floorBuilding} onChange={(e) => set({ floor: e.target.value })}>
-            <option value="">Floor…</option>
+          <Select aria-label={t("Floor")} value={value.floor} disabled={!value.floorBuilding} onChange={(e) => set({ floor: e.target.value })}>
+            <option value="">{t("Floor…")}</option>
             {floors.data?.items.map((f) => (
               <option key={f} value={f}>
                 {floorLabel(f)}

@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import type { ImportResult } from "@/lib/types";
+import { t } from "@/i18n";
 
 type Kind = "rooms" | "users";
 
@@ -63,17 +64,17 @@ export function ImportPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">CSV import</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{t("CSV import")}</h1>
 
       <Card>
         <CardHeader>
           <CardTitle>1. Choose a file</CardTitle>
           <CardDescription>
-            Existing entries are updated, new ones created. Comma, semicolon or tab separated. Nothing is saved until you confirm.
+            {t("Existing entries are updated, new ones created. Comma, semicolon or tab separated. Nothing is saved until you confirm.")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <Field label="What are you importing?" htmlFor="kind">
+          <Field label={t("What are you importing?")} htmlFor="kind">
             <Select
               id="kind"
               value={kind}
@@ -82,8 +83,8 @@ export function ImportPage() {
                 reset();
               }}
             >
-              <option value="rooms">Rooms</option>
-              <option value="users">Staff</option>
+              <option value="rooms">{t("Rooms")}</option>
+              <option value="users">{t("Staff")}</option>
             </Select>
           </Field>
           <div className="rounded-md border bg-background p-3 font-mono text-xs">
@@ -97,9 +98,7 @@ export function ImportPage() {
           )}
           {kind === "users" && (
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="accent-primary" checked={sendInvites} onChange={(e) => setSendInvites(e.target.checked)} />
-              Email an invitation to newly created accounts
-            </label>
+              <input type="checkbox" className="accent-primary" checked={sendInvites} onChange={(e) => setSendInvites(e.target.checked)} />{t("Email an invitation to newly created accounts")}</label>
           )}
           <div>
             <Button asChild variant="outline" className="cursor-pointer">
@@ -138,7 +137,7 @@ export function ImportPage() {
                 <Button disabled={busy} onClick={() => void submit(csv, false)}>
                   {busy ? "Importing…" : `Import ${result.created + result.updated} row${result.created + result.updated === 1 ? "" : "s"}`}
                 </Button>
-                {result.errors.length > 0 && <span className="text-xs text-muted-foreground">Rows with errors are skipped.</span>}
+                {result.errors.length > 0 && <span className="text-xs text-muted-foreground">{t("Rows with errors are skipped.")}</span>}
               </div>
             )}
           </CardContent>

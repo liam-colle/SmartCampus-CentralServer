@@ -2,6 +2,7 @@ import { Field } from "@/components/Field";
 import { Select } from "@/components/ui/select";
 import type { AnnouncementTemplate } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
+import { t } from "@/i18n";
 
 /**
  * Fills a form from the template library. It only copies: editing the form afterwards does not change the
@@ -13,7 +14,7 @@ export function TemplatePicker({ id, kind, onPick }: { id: string; kind?: Announ
   if (items.length === 0) return null;
 
   return (
-    <Field label="Start from a template" htmlFor={id}>
+    <Field label={t("Start from a template")} htmlFor={id}>
       <Select
         id={id}
         value=""
@@ -22,7 +23,7 @@ export function TemplatePicker({ id, kind, onPick }: { id: string; kind?: Announ
           if (picked) onPick(picked);
         }}
       >
-        <option value="">Choose a template…</option>
+        <option value="">{t("Choose a template…")}</option>
         {items.map((t) => (
           <option key={t.id} value={t.id}>
             {t.name}

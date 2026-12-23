@@ -11,6 +11,7 @@ import { Select } from "@/components/ui/select";
 import { api } from "@/lib/api";
 import { DEFAULT_DISPLAY_CONFIG, type Device, type DisplayConfig } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
+import { t } from "@/i18n";
 
 const LAYOUTS = [
   { value: "standard", label: "Standard: room, status and one announcement" },
@@ -77,7 +78,7 @@ export function DisplayConfigEditor({ device, preview }: { device: Device; previ
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="flex flex-col gap-4">
-            <Field label="Layout" htmlFor="cfg-layout">
+            <Field label={t("Layout")} htmlFor="cfg-layout">
               <Select id="cfg-layout" value={draft.layout} onChange={(e) => patch({ layout: e.target.value as DisplayConfig["layout"] })}>
                 {LAYOUTS.map((l) => (
                   <option key={l.value} value={l.value}>
@@ -87,13 +88,13 @@ export function DisplayConfigEditor({ device, preview }: { device: Device; previ
               </Select>
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Theme" htmlFor="cfg-theme">
+              <Field label={t("Theme")} htmlFor="cfg-theme">
                 <Select id="cfg-theme" value={draft.theme} onChange={(e) => patch({ theme: e.target.value as DisplayConfig["theme"] })}>
-                  <option value="dark">Dark</option>
-                  <option value="light">Light</option>
+                  <option value="dark">{t("Dark")}</option>
+                  <option value="light">{t("Light")}</option>
                 </Select>
               </Field>
-              <Field label="Accent colour" htmlFor="cfg-accent">
+              <Field label={t("Accent colour")} htmlFor="cfg-accent">
                 <input
                   id="cfg-accent"
                   type="color"
@@ -105,7 +106,7 @@ export function DisplayConfigEditor({ device, preview }: { device: Device; previ
             </div>
 
             <fieldset>
-              <legend className="mb-2 text-sm font-medium">Shown on the screen</legend>
+              <legend className="mb-2 text-sm font-medium">{t("Shown on the screen")}</legend>
               <div className="grid grid-cols-2 gap-2">
                 {ELEMENTS.map(({ key, label }) => (
                   <label key={key} className="flex cursor-pointer items-center gap-2 rounded-lg border bg-background px-3 py-2 text-sm">
@@ -122,16 +123,14 @@ export function DisplayConfigEditor({ device, preview }: { device: Device; previ
             </fieldset>
 
             <fieldset className="flex flex-col gap-3">
-              <legend className="mb-1 text-sm font-medium">Night sleep</legend>
+              <legend className="mb-1 text-sm font-medium">{t("Night sleep")}</legend>
               <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" className="accent-primary" checked={draft.sleep.enabled} onChange={(e) => patch({ sleep: { ...draft.sleep, enabled: e.target.checked } })} />
-                Turn the screen off at night
-              </label>
+                <input type="checkbox" className="accent-primary" checked={draft.sleep.enabled} onChange={(e) => patch({ sleep: { ...draft.sleep, enabled: e.target.checked } })} />{t("Turn the screen off at night")}</label>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="From" htmlFor="cfg-sleep-from">
+                <Field label={t("From")} htmlFor="cfg-sleep-from">
                   <Input id="cfg-sleep-from" type="time" disabled={!draft.sleep.enabled} value={draft.sleep.from} onChange={(e) => patch({ sleep: { ...draft.sleep, from: e.target.value } })} />
                 </Field>
-                <Field label="To" htmlFor="cfg-sleep-to">
+                <Field label={t("To")} htmlFor="cfg-sleep-to">
                   <Input id="cfg-sleep-to" type="time" disabled={!draft.sleep.enabled} value={draft.sleep.to} onChange={(e) => patch({ sleep: { ...draft.sleep, to: e.target.value } })} />
                 </Field>
               </div>
@@ -148,9 +147,8 @@ export function DisplayConfigEditor({ device, preview }: { device: Device; previ
                 <Save /> {busy ? "Saving…" : "Save and send"}
               </Button>
               <Button type="button" variant="outline" onClick={() => setCopying(true)} disabled={dirty} title={dirty ? "Save first, the copy uses the saved configuration" : undefined}>
-                <Copy /> Duplicate to other screens
-              </Button>
-              {dirty && <Badge variant="muted">Unsaved changes</Badge>}
+                <Copy />{t("Duplicate to other screens")}</Button>
+              {dirty && <Badge variant="muted">{t("Unsaved changes")}</Badge>}
             </div>
           </form>
         </CardContent>
@@ -207,7 +205,7 @@ function CopyDialog({ source, onClose }: { source: Device; onClose: () => void }
           <DialogTitle>Duplicate the configuration of {source.name || source.id}</DialogTitle>
         </DialogHeader>
         {results ? (
-          <ul className="flex flex-col gap-2 text-sm" aria-label="Result per screen">
+          <ul className="flex flex-col gap-2 text-sm" aria-label={t("Result per screen")}>
             {results.map((r) => (
               <li key={r.deviceId} className="flex items-center justify-between gap-3">
                 <span>{nameOf(r.deviceId)}</span>
@@ -217,8 +215,8 @@ function CopyDialog({ source, onClose }: { source: Device; onClose: () => void }
           </ul>
         ) : (
           <fieldset className="flex max-h-64 flex-col gap-1 overflow-y-auto rounded-lg border bg-background p-2">
-            <legend className="sr-only">Screens to copy to</legend>
-            {targets.length === 0 && <p className="px-2 py-1 text-sm text-muted-foreground">No other screen.</p>}
+            <legend className="sr-only">{t("Screens to copy to")}</legend>
+            {targets.length === 0 && <p className="px-2 py-1 text-sm text-muted-foreground">{t("No other screen.")}</p>}
             {targets.map((d) => (
               <label key={d.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent/50">
                 <input

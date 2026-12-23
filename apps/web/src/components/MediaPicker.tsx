@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { type Asset } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
+import { t } from "@/i18n";
 
 /** The library in a dialog: pick one file and it closes. */
 export function MediaPickerDialog({ accept, selectedId, onPick, onClose }: { accept?: "image" | "video"; selectedId?: string | null; onPick: (a: Asset) => void; onClose: () => void }) {
@@ -59,15 +60,14 @@ export function MediaField({
       </span>
       <div className="flex items-center gap-3">
         <div className="grid h-14 w-24 shrink-0 place-items-center overflow-hidden rounded-lg border bg-secondary text-muted-foreground">
-          {asset ? <MediaThumb asset={asset} /> : <ImageOff className="size-5" aria-label="Nothing chosen" />}
+          {asset ? <MediaThumb asset={asset} /> : <ImageOff className="size-5" aria-label={t("Nothing chosen")} />}
         </div>
         <div className="min-w-0 flex-1 text-sm">
           <div className="truncate">{asset?.name ?? (shownId ? "Unavailable file" : "Nothing chosen")}</div>
-          {value === undefined || value === null ? inherited && <div className="text-xs text-muted-foreground">Inherited</div> : null}
+          {value === undefined || value === null ? inherited && <div className="text-xs text-muted-foreground">{t("Inherited")}</div> : null}
         </div>
         <Button id={id} type="button" variant="outline" size="sm" aria-labelledby={`${id}-label ${id}`} onClick={() => setOpen(true)}>
-          <Library /> Choose
-        </Button>
+          <Library />{t("Choose")}</Button>
         {clearable && value && (
           <Button type="button" variant="ghost" size="icon" aria-label={`Remove ${label.toLowerCase()}`} onClick={() => onChange(null)}>
             <X />

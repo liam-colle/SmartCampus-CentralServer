@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api } from "@/lib/api";
 import { STATUS_ICONS, type RoomStatusDef, type StatusIconName } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
+import { t , ask } from "@/i18n";
 
 export function StatusesPage() {
   const statuses = useFetch<{ items: RoomStatusDef[] }>("/room-statuses");
@@ -18,7 +19,7 @@ export function StatusesPage() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   async function remove(s: RoomStatusDef) {
-    if (!confirm(`Delete the status "${s.label}"?`)) return;
+    if (!ask(`Delete the status "${s.label}"?`)) return;
     setActionError(null);
     try {
       await api(`/room-statuses/${s.key}`, { method: "DELETE" });
@@ -31,12 +32,11 @@ export function StatusesPage() {
   return (
     <div>
       <PageHeader
-        title="Room statuses"
-        description="What a door screen can show. Free, occupied, closed and works are built in; add your own with a label, colour and icon."
+        title={t("Room statuses")}
+        description={t("What a door screen can show. Free, occupied, closed and works are built in; add your own with a label, colour and icon.")}
         actions={
           <Button onClick={() => setEditing("new")}>
-            <Plus /> Add status
-          </Button>
+            <Plus />{t("Add status")}</Button>
         }
       />
       <ErrorText>{statuses.error ?? actionError}</ErrorText>
@@ -55,7 +55,7 @@ export function StatusesPage() {
               <TableCell>
                 <span className="flex items-center gap-3">
                   <StatusBadge label={s.label} color={s.color} icon={s.icon} />
-                  {s.builtIn && <Badge variant="muted">Built in</Badge>}
+                  {s.builtIn && <Badge variant="muted">{t("Built in")}</Badge>}
                 </span>
               </TableCell>
               <TableCell className="font-mono text-xs text-muted-foreground">{s.key}</TableCell>
@@ -130,17 +130,17 @@ function StatusDialog({ status, onClose, onSaved }: { status: RoomStatusDef | nu
           <DialogTitle>{status ? `Edit ${status.label}` : "New status"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          <Field label="Label" htmlFor="s-label" hint={status ? undefined : `Key: ${keyFromLabel(form.label) || "–"}`}>
+          <Field label={t("Label")} htmlFor="s-label" hint={status ? undefined : `Key: ${keyFromLabel(form.label) || "–"}`}>
             <Input id="s-label" required maxLength={40} value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} />
           </Field>
-          <Field label="Colour" htmlFor="s-color">
+          <Field label={t("Colour")} htmlFor="s-color">
             <div className="flex items-center gap-3">
               <input id="s-color" type="color" className="h-9 w-14 cursor-pointer rounded-lg border border-input bg-background p-1" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} />
               <span className="font-mono text-xs text-muted-foreground">{form.color}</span>
             </div>
           </Field>
           <fieldset>
-            <legend className="mb-2 text-sm font-medium">Icon</legend>
+            <legend className="mb-2 text-sm font-medium">{t("Icon")}</legend>
             <div className="grid grid-cols-6 gap-2">
               {STATUS_ICONS.map((name) => (
                 <label key={name} className="cursor-pointer">
@@ -154,14 +154,12 @@ function StatusDialog({ status, onClose, onSaved }: { status: RoomStatusDef | nu
             </div>
           </fieldset>
           <div>
-            <div className="mb-1 text-sm text-muted-foreground">Preview</div>
+            <div className="mb-1 text-sm text-muted-foreground">{t("Preview")}</div>
             <StatusBadge label={form.label || "Label"} color={form.color} icon={form.icon} />
           </div>
           <ErrorText>{error}</ErrorText>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{t("Cancel")}</Button>
             <Button type="submit" disabled={busy}>
               {busy ? "Saving…" : "Save"}
             </Button>

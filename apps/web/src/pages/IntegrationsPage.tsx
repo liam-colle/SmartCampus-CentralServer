@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api } from "@/lib/api";
 import { SERVICES, SERVICE_LABEL, timeAgo, type Building, type Page, type Room, type Service } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
+import { t , ask } from "@/i18n";
 
 interface PluginField {
   key: string;
@@ -178,7 +179,7 @@ export function IntegrationsPage() {
   }
 
   async function remove(i: Integration) {
-    if (!confirm(`Remove “${i.name}”? Its events and the reservations they made are removed. Accounts it registered are kept.`)) return;
+    if (!ask(`Remove “${i.name}”? Its events and the reservations they made are removed. Accounts it registered are kept.`)) return;
     setError(null);
     try {
       await api(`/integrations/${i.id}`, { method: "DELETE" });
@@ -193,13 +194,12 @@ export function IntegrationsPage() {
   return (
     <div>
       <PageHeader
-        title="Integrations"
-        description="Connect an ENT, a student portal or an administration system and choose what it does: set up the rooms of the campus, and read its events, which become reservations on the doors and screens and show the people they name as busy."
+        title={t("Integrations")}
+        description={t("Connect an ENT, a student portal or an administration system and choose what it does: set up the rooms of the campus, and read its events, which become reservations on the doors and screens and show the people they name as busy.")}
         actions={
           isAdmin && (
             <Button onClick={() => setEditing("new")} disabled={!plugins.data}>
-              <Plus /> Add a portal
-            </Button>
+              <Plus />{t("Add a portal")}</Button>
           )
         }
       />
@@ -223,16 +223,16 @@ export function IntegrationsPage() {
                   <div>
                 <div className="font-medium">{i.name}</div>
                 <div className="text-xs text-muted-foreground">
-                  {i.pluginLabel} · every {i.intervalMinutes} min{i.features.includes("agenda") && ` · ${i.horizonDays} days ahead`} {!i.enabled && <Badge variant="muted">Paused</Badge>}{" "}
-                  {i.pluginDisabled && <Badge variant="muted">Switched off on this server</Badge>}
+                  {i.pluginLabel} · every {i.intervalMinutes} min{i.features.includes("agenda") && ` · ${i.horizonDays} days ahead`} {!i.enabled && <Badge variant="muted">{t("Paused")}</Badge>}{" "}
+                  {i.pluginDisabled && <Badge variant="muted">{t("Switched off on this server")}</Badge>}
                 </div>
                   </div>
                 </div>
               </TableCell>
               <TableCell>
-                {i.lastStatus === "never" && <span className="text-muted-foreground">Not read yet</span>}
+                {i.lastStatus === "never" && <span className="text-muted-foreground">{t("Not read yet")}</span>}
                 {i.lastStatus === "ok" && <Badge>Working</Badge>}
-                {i.lastStatus === "error" && <Badge variant="muted">Failed</Badge>}
+                {i.lastStatus === "error" && <Badge variant="muted">{t("Failed")}</Badge>}
                 {i.lastSyncAt && <div className="mt-1 text-xs text-muted-foreground">{timeAgo(i.lastSyncAt)}</div>}
                 {i.lastError && (
                   <p role="alert" className="mt-1 max-w-xs text-xs text-destructive">
@@ -261,9 +261,7 @@ export function IntegrationsPage() {
                       <div className="mt-1 max-w-sm text-xs text-muted-foreground">
                         No room for: {i.lastSummary.unmatchedLocations.slice(0, 6).join(", ")}
                         {i.lastSummary.unmatchedLocations.length > 6 && ` and ${i.lastSummary.unmatchedLocations.length - 6} more`}.{" "}
-                        <button type="button" className="text-primary underline underline-offset-2" onClick={() => setPlacesOf(i)}>
-                          Match them to rooms
-                        </button>
+                        <button type="button" className="text-primary underline underline-offset-2" onClick={() => setPlacesOf(i)}>{t("Match them to rooms")}</button>
                       </div>
                     )}
                   </>
@@ -274,21 +272,21 @@ export function IntegrationsPage() {
               <TableCell>
                 {isAdmin && (
                   <div className="flex justify-end gap-1">
-                    <Button variant="ghost" size="icon" aria-label={`Read ${i.name} now`} title="Read now" disabled={syncing === i.id || i.pluginDisabled} onClick={() => void syncNow(i)}>
+                    <Button variant="ghost" size="icon" aria-label={`Read ${i.name} now`} title={t("Read now")} disabled={syncing === i.id || i.pluginDisabled} onClick={() => void syncNow(i)}>
                       <RefreshCw className={syncing === i.id ? "animate-spin" : ""} />
                     </Button>
-                    <Button variant="ghost" size="icon" aria-label={`Rooms of ${i.name}`} title="Match places to rooms" onClick={() => setPlacesOf(i)}>
+                    <Button variant="ghost" size="icon" aria-label={`Rooms of ${i.name}`} title={t("Match places to rooms")} onClick={() => setPlacesOf(i)}>
                       <DoorOpen />
                     </Button>
                     {i.features.includes("agenda") && (
-                      <Button variant="ghost" size="icon" aria-label={`Staff suggested by ${i.name}`} title="Staff to register" onClick={() => setStaffOf(i)}>
+                      <Button variant="ghost" size="icon" aria-label={`Staff suggested by ${i.name}`} title={t("Staff to register")} onClick={() => setStaffOf(i)}>
                         <UserPlus />
                       </Button>
                     )}
-                    <Button variant="ghost" size="icon" aria-label={`Edit ${i.name}`} title="Edit" onClick={() => setEditing(i)}>
+                    <Button variant="ghost" size="icon" aria-label={`Edit ${i.name}`} title={t("Edit")} onClick={() => setEditing(i)}>
                       <Pencil />
                     </Button>
-                    <Button variant="ghost" size="icon" aria-label={`Remove ${i.name}`} title="Remove" onClick={() => void remove(i)}>
+                    <Button variant="ghost" size="icon" aria-label={`Remove ${i.name}`} title={t("Remove")} onClick={() => void remove(i)}>
                       <Trash2 />
                     </Button>
                   </div>
@@ -299,16 +297,14 @@ export function IntegrationsPage() {
           {!list.loading && list.data?.items.length === 0 && (
             <TableRow>
               <TableCell colSpan={4} className="py-10 text-center text-muted-foreground">
-                <Plug className="mx-auto mb-2 size-6" /> No portal connected yet.
-              </TableCell>
+                <Plug className="mx-auto mb-2 size-6" />{t("No portal connected yet.")}</TableCell>
             </TableRow>
           )}
         </TableBody>
       </Table>
 
       <h2 className="mt-10 mb-3 flex items-center gap-2 text-lg font-semibold">
-        <CalendarSync className="size-5" /> Coming up
-      </h2>
+        <CalendarSync className="size-5" />{t("Coming up")}</h2>
       <Table>
         <TableHeader>
           <TableRow>
@@ -331,16 +327,14 @@ export function IntegrationsPage() {
               </TableCell>
               <TableCell>
                 {e.locations.length === 0 ? "—" : e.locations.join(", ")}
-                {e.locations.length > 0 && e.roomIds.length === 0 && <div className="text-xs text-muted-foreground">No matching room</div>}
+                {e.locations.length > 0 && e.roomIds.length === 0 && <div className="text-xs text-muted-foreground">{t("No matching room")}</div>}
               </TableCell>
               <TableCell className="text-sm">{e.people.length === 0 ? "—" : e.people.map((p) => p.name).join(", ")}</TableCell>
             </TableRow>
           ))}
           {!events.loading && events.data?.items.length === 0 && (
             <TableRow>
-              <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
-                No upcoming event.
-              </TableCell>
+              <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">{t("No upcoming event.")}</TableCell>
             </TableRow>
           )}
         </TableBody>
@@ -421,8 +415,8 @@ function EditDialog({ plugins, existing, onClose, onSaved }: { plugins: Plugin[]
         <form onSubmit={submit} className="flex flex-col gap-5">
           {!existing && (
             <fieldset>
-              <legend className="mb-2 text-sm leading-none font-medium">Platform</legend>
-              <div role="radiogroup" aria-label="Platform" className="grid gap-2 sm:grid-cols-2">
+              <legend className="mb-2 text-sm leading-none font-medium">{t("Platform")}</legend>
+              <div role="radiogroup" aria-label={t("Platform")} className="grid gap-2 sm:grid-cols-2">
                 {plugins.map((p) => (
                   <label key={p.id} className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition-colors hover:bg-accent/40 has-[:checked]:border-primary/60 has-[:checked]:bg-accent/50 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40">
                     <input
@@ -435,14 +429,14 @@ function EditDialog({ plugins, existing, onClose, onSaved }: { plugins: Plugin[]
                     />
                     <PluginIcon id={p.id} />
                     <span className="font-medium">{p.label}</span>
-                    {p.disabled && <Badge variant="muted">Switched off</Badge>}
+                    {p.disabled && <Badge variant="muted">{t("Switched off")}</Badge>}
                   </label>
                 ))}
               </div>
             </fieldset>
           )}
-          <Field label="Name" htmlFor="i-name" hint="What it is called here.">
-            <Input id="i-name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Epitech MY, Marseille" />
+          <Field label={t("Name")} htmlFor="i-name" hint="What it is called here.">
+            <Input id="i-name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Epitech MY, Marseille")} />
           </Field>
           {plugin.fields.map((f) => {
             const isSet = existing?.secretsSet.includes(f.key);
@@ -457,7 +451,7 @@ function EditDialog({ plugins, existing, onClose, onSaved }: { plugins: Plugin[]
             );
           })}
           <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
-            <legend className="px-1 text-sm font-medium">What it does</legend>
+            <legend className="px-1 text-sm font-medium">{t("What it does")}</legend>
             {plugin.features.map((f) => (
               <label key={f.id} className="flex items-start gap-2 text-sm">
                 <input
@@ -472,37 +466,33 @@ function EditDialog({ plugins, existing, onClose, onSaved }: { plugins: Plugin[]
               </label>
             ))}
             {existing && existing.features.includes("agenda") && !agendaOn && (
-              <p role="status" className="text-xs text-muted-foreground">
-                Turning the agenda off removes the events it read and the reservations they made.
-              </p>
+              <p role="status" className="text-xs text-muted-foreground">{t("Turning the agenda off removes the events it read and the reservations they made.")}</p>
             )}
           </fieldset>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Read every" htmlFor="i-interval" hint="Minutes, 5 at least.">
+            <Field label={t("Read every")} htmlFor="i-interval" hint="Minutes, 5 at least.">
               <Input id="i-interval" type="number" min={5} max={1440} required value={interval} onChange={(e) => setIntervalMinutes(Number(e.target.value))} />
             </Field>
             {agendaOn && (
-              <Field label="Days ahead" htmlFor="i-horizon" hint="Counted from the start of today.">
+              <Field label={t("Days ahead")} htmlFor="i-horizon" hint="Counted from the start of today.">
                 <Input id="i-horizon" type="number" min={1} max={90} required value={horizon} onChange={(e) => setHorizon(Number(e.target.value))} />
               </Field>
             )}
           </div>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
-            Read this portal automatically
-          </label>
+            <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />{t("Read this portal automatically")}</label>
           {agendaOn && (
           <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
-            <legend className="px-1 text-sm font-medium">People named by an event</legend>
+            <legend className="px-1 text-sm font-medium">{t("People named by an event")}</legend>
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-0.5 size-4 accent-[var(--primary)]" checked={autoRegister} onChange={(e) => setAutoRegister(e.target.checked)} />
               <span>
-                Register someone who has an email and no account yet. They get no way to sign in, and are not registered from an event that names more than 10 people.
+                {t("Register someone who has an email and no account yet. They get no way to sign in, and are not registered from an event that names more than 10 people.")}
               </span>
             </label>
-            <Field label="Show them on the Faculty screens under" htmlFor="i-service">
+            <Field label={t("Show them on the Faculty screens under")} htmlFor="i-service">
               <Select id="i-service" value={service} onChange={(e) => setService(e.target.value as Service | "")} disabled={!autoRegister}>
-                <option value="">Not listed</option>
+                <option value="">{t("Not listed")}</option>
                 {SERVICES.map((s) => (
                   <option key={s} value={s}>
                     {SERVICE_LABEL[s]}
@@ -513,15 +503,13 @@ function EditDialog({ plugins, existing, onClose, onSaved }: { plugins: Plugin[]
           </fieldset>
           )}
           {agendaOn && (
-          <Field label="Room aliases" htmlFor="i-aliases" hint="For a place the portal names differently from a room here, one per line: “Salle 8 = B2-104”. A room whose name or code is the same needs none.">
+          <Field label={t("Room aliases")} htmlFor="i-aliases" hint="For a place the portal names differently from a room here, one per line: “Salle 8 = B2-104”. A room whose name or code is the same needs none.">
             <textarea id="i-aliases" rows={4} value={aliases} onChange={(e) => setAliases(e.target.value)} className="w-full rounded-lg border border-input bg-background px-3 py-2 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40" />
           </Field>
           )}
           <ErrorText>{error}</ErrorText>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{t("Cancel")}</Button>
             <Button type="submit" disabled={busy}>
               {busy ? "Saving…" : existing ? "Save" : "Add portal"}
             </Button>
@@ -582,21 +570,21 @@ function PlacesDialog({ integration, canConfigure, onClose }: { integration: Int
         <DialogHeader>
           <DialogTitle>Rooms of “{integration.name}”</DialogTitle>
           <DialogDescription>
-            What the portal calls a place is matched to a room by its name or code. Settle the ones that are not: an event in a matched room appears on that room’s door and on the screens.
+            {t("What the portal calls a place is matched to a room by its name or code. Settle the ones that are not: an event in a matched room appears on that room’s door and on the screens.")}
           </DialogDescription>
         </DialogHeader>
 
         {canConfigure ? (
           <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
-            <legend className="px-1 text-sm font-medium">Missing rooms</legend>
+            <legend className="px-1 text-sm font-medium">{t("Missing rooms")}</legend>
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-0.5 size-4 accent-[var(--primary)]" checked={auto} onChange={(e) => (setAuto(e.target.checked), setSaved(false))} />
               <span>Create a room automatically for each place that has none, at every reading</span>
             </label>
             <div className="grid gap-3 sm:grid-cols-[1fr_8rem_auto] sm:items-end">
-              <Field label="In building" htmlFor="p-building" hint="Needed to create rooms, here or one by one below.">
+              <Field label={t("In building")} htmlFor="p-building" hint="Needed to create rooms, here or one by one below.">
                 <Select id="p-building" value={buildingId} onChange={(e) => (setBuildingId(e.target.value), setSaved(false))}>
-                  <option value="">Choose a building</option>
+                  <option value="">{t("Choose a building")}</option>
                   {buildings.data?.items.map((b) => (
                     <option key={b.id} value={b.id}>
                       {buildingOf(b)}
@@ -604,7 +592,7 @@ function PlacesDialog({ integration, canConfigure, onClose }: { integration: Int
                   ))}
                 </Select>
               </Field>
-              <Field label="Floor" htmlFor="p-floor">
+              <Field label={t("Floor")} htmlFor="p-floor">
                 <Input id="p-floor" type="number" min={-10} max={200} value={floor} onChange={(e) => (setFloor(Number(e.target.value)), setSaved(false))} />
               </Field>
               <Button type="button" variant="outline" disabled={saved || (auto && !buildingId)} onClick={() => void saveAuto()}>
@@ -639,7 +627,7 @@ function PlacesDialog({ integration, canConfigure, onClose }: { integration: Int
                   </TableCell>
                   <TableCell>
                     {p.state === "ignored" ? (
-                      <Badge variant="muted">Not a room</Badge>
+                      <Badge variant="muted">{t("Not a room")}</Badge>
                     ) : (
                       <Select
                         aria-label={`Room for ${p.place}`}
@@ -670,19 +658,13 @@ function PlacesDialog({ integration, canConfigure, onClose }: { integration: Int
                   <TableCell>
                     <div className="flex justify-end gap-1">
                       {p.state === "none" && (
-                        <Button type="button" variant="outline" size="sm" disabled={busy === p.place || !integration.autoCreateBuildingId && !buildingId} title={buildingId || integration.autoCreateBuildingId ? "Make a room with this name" : "Choose a building above first"} onClick={() => void createHere(p.place)}>
-                          Create room
-                        </Button>
+                        <Button type="button" variant="outline" size="sm" disabled={busy === p.place || !integration.autoCreateBuildingId && !buildingId} title={buildingId || integration.autoCreateBuildingId ? "Make a room with this name" : "Choose a building above first"} onClick={() => void createHere(p.place)}>{t("Create room")}</Button>
                       )}
                       {p.state === "none" && (
-                        <Button type="button" variant="ghost" size="sm" disabled={busy === p.place} onClick={() => void choose(p.place, { action: "ignore" })}>
-                          Not a room
-                        </Button>
+                        <Button type="button" variant="ghost" size="sm" disabled={busy === p.place} onClick={() => void choose(p.place, { action: "ignore" })}>{t("Not a room")}</Button>
                       )}
                       {(p.via === "alias" || p.state === "ignored") && (
-                        <Button type="button" variant="ghost" size="sm" disabled={busy === p.place} onClick={() => void choose(p.place, { action: "clear" })}>
-                          Reset
-                        </Button>
+                        <Button type="button" variant="ghost" size="sm" disabled={busy === p.place} onClick={() => void choose(p.place, { action: "clear" })}>{t("Reset")}</Button>
                       )}
                     </div>
                   </TableCell>
@@ -690,16 +672,14 @@ function PlacesDialog({ integration, canConfigure, onClose }: { integration: Int
               ))}
               {!places.loading && shown.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={3} className="py-8 text-center text-muted-foreground">
-                    No place yet. Read the portal first.
-                  </TableCell>
+                  <TableCell colSpan={3} className="py-8 text-center text-muted-foreground">{t("No place yet. Read the portal first.")}</TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
         </div>
         <DialogFooter>
-          <Button onClick={onClose}>Done</Button>
+          <Button onClick={onClose}>{t("Done")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -773,7 +753,7 @@ function StaffDialog({ integration, onClose }: { integration: Integration; onClo
                   </TableCell>
                   <TableCell>
                     <div className="font-medium">
-                      {s.name} {s.external && <Badge variant="muted">Outside</Badge>}
+                      {s.name} {s.external && <Badge variant="muted">{t("Outside")}</Badge>}
                     </div>
                     <div className="font-mono text-xs text-muted-foreground">{s.email}</div>
                   </TableCell>
@@ -785,17 +765,15 @@ function StaffDialog({ integration, onClose }: { integration: Integration; onClo
               ))}
               {!loaded.loading && items.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={3} className="py-8 text-center text-muted-foreground">
-                    Nobody to suggest. Everyone the agenda names already has an account.
-                  </TableCell>
+                  <TableCell colSpan={3} className="py-8 text-center text-muted-foreground">{t("Nobody to suggest. Everyone the agenda names already has an account.")}</TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
         </div>
-        <Field label="List them on the Faculty screens under" htmlFor="s-service">
+        <Field label={t("List them on the Faculty screens under")} htmlFor="s-service">
           <Select id="s-service" value={service} onChange={(e) => setService(e.target.value as Service | "")}>
-            <option value="">Not listed</option>
+            <option value="">{t("Not listed")}</option>
             {SERVICES.map((s) => (
               <option key={s} value={s}>
                 {SERVICE_LABEL[s]}
@@ -815,15 +793,11 @@ function StaffDialog({ integration, onClose }: { integration: Integration; onClo
             )}
           </div>
           <div className="flex gap-2">
-            <Button type="button" variant="outline" disabled={busy || picked.size === 0} onClick={() => void decide({ action: "dismiss", emails: [...picked] })}>
-              Leave out
-            </Button>
+            <Button type="button" variant="outline" disabled={busy || picked.size === 0} onClick={() => void decide({ action: "dismiss", emails: [...picked] })}>{t("Leave out")}</Button>
             <Button type="button" disabled={busy || picked.size === 0} onClick={() => void decide({ action: "accept", emails: [...picked], service: service || null })}>
               Register {picked.size > 0 ? picked.size : ""}
             </Button>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Close
-            </Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{t("Close")}</Button>
           </div>
         </DialogFooter>
       </DialogContent>

@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api } from "@/lib/api";
 import { toLocalInput, type Page, type Reservation, type Room } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
+import { t , ask } from "@/i18n";
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const dayLabel = (iso: string) => new Date(iso).toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
@@ -34,7 +35,7 @@ export function ReservationsPage() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   async function cancel(r: Reservation) {
-    if (!confirm(`Cancel "${r.title}" on ${dayLabel(r.start)}, ${time(r.start)}?`)) return;
+    if (!ask(`Cancel "${r.title}" on ${dayLabel(r.start)}, ${time(r.start)}?`)) return;
     setActionError(null);
     try {
       await api(`/reservations/${r.id}`, { method: "DELETE" });
@@ -56,18 +57,17 @@ export function ReservationsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Reservations"
-        description="Book a room for a class or a meeting. The door screen shows the next booking, and Faculty screens list the day."
+        title={t("Reservations")}
+        description={t("Book a room for a class or a meeting. The door screen shows the next booking, and Faculty screens list the day.")}
         actions={
           <Button onClick={() => setCreating(true)}>
-            <Plus /> Book a room
-          </Button>
+            <Plus />{t("Book a room")}</Button>
         }
       />
 
       <div className="flex flex-wrap items-center gap-4">
-        <Select aria-label="Filter by room" value={room} onChange={(e) => setRoom(e.target.value)} className="w-64">
-          <option value="">Every room</option>
+        <Select aria-label={t("Filter by room")} value={room} onChange={(e) => setRoom(e.target.value)} className="w-64">
+          <option value="">{t("Every room")}</option>
           {rooms.data?.items.map((r) => (
             <option key={r.id} value={r.id}>
               {r.building.code} {r.code}
@@ -76,9 +76,7 @@ export function ReservationsPage() {
           ))}
         </Select>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="accent-primary" checked={mine} onChange={(e) => setMine(e.target.checked)} />
-          Only mine
-        </label>
+          <input type="checkbox" className="accent-primary" checked={mine} onChange={(e) => setMine(e.target.checked)} />{t("Only mine")}</label>
       </div>
 
       <ErrorText>{list.error ?? actionError}</ErrorText>
@@ -89,7 +87,7 @@ export function ReservationsPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-36">Time</TableHead>
+                <TableHead className="w-36">{t("Time")}</TableHead>
                 <TableHead>Room</TableHead>
                 <TableHead>Booking</TableHead>
                 <TableHead>Booked by</TableHead>
@@ -120,8 +118,7 @@ export function ReservationsPage() {
       ))}
       {!list.loading && days.length === 0 && (
         <div className="rounded-xl border py-12 text-center text-muted-foreground">
-          <CalendarDays className="mx-auto mb-2 size-6" /> Nothing is booked.
-        </div>
+          <CalendarDays className="mx-auto mb-2 size-6" />{t("Nothing is booked.")}</div>
       )}
 
       {creating && (
@@ -172,9 +169,9 @@ function BookingDialog({ rooms, initialRoom, onClose, onSaved }: { rooms: Room[]
           <DialogTitle>Book a room</DialogTitle>
         </DialogHeader>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          <Field label="Room" htmlFor="r-room">
+          <Field label={t("Room")} htmlFor="r-room">
             <Select id="r-room" required value={form.roomId} onChange={(e) => setForm({ ...form, roomId: e.target.value })}>
-              <option value="">Choose a room…</option>
+              <option value="">{t("Choose a room…")}</option>
               {rooms.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.building.code} {r.code}
@@ -183,22 +180,20 @@ function BookingDialog({ rooms, initialRoom, onClose, onSaved }: { rooms: Room[]
               ))}
             </Select>
           </Field>
-          <Field label="Title" htmlFor="r-title" hint="What the door screen shows, for example the course or the meeting.">
+          <Field label={t("Title")} htmlFor="r-title" hint="What the door screen shows, for example the course or the meeting.">
             <Input id="r-title" required maxLength={100} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="From" htmlFor="r-start">
+            <Field label={t("From")} htmlFor="r-start">
               <Input id="r-start" type="datetime-local" required value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} />
             </Field>
-            <Field label="To" htmlFor="r-end">
+            <Field label={t("To")} htmlFor="r-end">
               <Input id="r-end" type="datetime-local" required value={form.end} min={form.start} onChange={(e) => setForm({ ...form, end: e.target.value })} />
             </Field>
           </div>
           <ErrorText>{error}</ErrorText>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{t("Cancel")}</Button>
             <Button type="submit" disabled={busy}>
               {busy ? "Booking…" : "Book"}
             </Button>

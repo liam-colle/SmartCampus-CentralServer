@@ -13,6 +13,7 @@ import { ANNOUNCE_PRIORITIES, PRIORITY_LABEL, ROLE_LABEL, type AnnouncePriority,
 import { useUnread } from "@/lib/unread";
 import { useFetch } from "@/lib/useFetch";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
 
 const PriorityTag = ({ priority }: { priority: AnnouncePriority }) =>
   priority === "info" ? null : <Badge variant={priority === "urgent" ? "destructive" : "default"}>{PRIORITY_LABEL[priority]}</Badge>;
@@ -30,18 +31,17 @@ export function MessagesPage() {
   return (
     <div>
       <PageHeader
-        title="Messages"
+        title={t("Messages")}
         description={manager ? "Notices to the staff, with a read receipt for each person. Alerts about the campus also arrive here." : "Notices from the administration."}
         actions={
           manager && (
             <Button onClick={() => setComposing(true)}>
-              <Plus /> New message
-            </Button>
+              <Plus />{t("New message")}</Button>
           )
         }
       />
       {manager && (
-        <div role="tablist" aria-label="Messages" className="mb-4 inline-flex rounded-lg border bg-card p-0.5 text-sm">
+        <div role="tablist" aria-label={t("Messages")} className="mb-4 inline-flex rounded-lg border bg-card p-0.5 text-sm">
           {(["inbox", "sent"] as const).map((t) => (
             <button
               key={t}
@@ -107,8 +107,7 @@ function Inbox() {
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <span>{list.data!.unread} unread</span>
           <Button variant="ghost" size="sm" onClick={() => void readAll()}>
-            <CheckCheck /> Mark all as read
-          </Button>
+            <CheckCheck />{t("Mark all as read")}</Button>
         </div>
       )}
       <ul className="divide-y rounded-xl border bg-card">
@@ -126,7 +125,7 @@ function Inbox() {
                   <div className="flex items-center gap-2">
                     <span className={cn("truncate text-sm", !m.readAt && "font-semibold")}>{m.subject}</span>
                     <PriorityTag priority={m.priority} />
-                    {!m.readAt && <span className="sr-only">Unread</span>}
+                    {!m.readAt && <span className="sr-only">{t("Unread")}</span>}
                   </div>
                   {expanded ? (
                     <p className="mt-2 text-sm whitespace-pre-wrap">{m.body}</p>
@@ -142,7 +141,7 @@ function Inbox() {
             </li>
           );
         })}
-        {!list.loading && items.length === 0 && <li className="px-4 py-10 text-center text-sm text-muted-foreground">No message yet.</li>}
+        {!list.loading && items.length === 0 && <li className="px-4 py-10 text-center text-sm text-muted-foreground">{t("No message yet.")}</li>}
       </ul>
     </div>
   );
@@ -178,7 +177,7 @@ function Sent() {
             </button>
           </li>
         ))}
-        {!list.loading && items.length === 0 && <li className="px-4 py-10 text-center text-sm text-muted-foreground">You have not sent a message yet.</li>}
+        {!list.loading && items.length === 0 && <li className="px-4 py-10 text-center text-sm text-muted-foreground">{t("You have not sent a message yet.")}</li>}
       </ul>
       {detail && <Receipts id={detail} onClose={() => setDetail(null)} />}
     </div>
@@ -212,7 +211,7 @@ function Receipts({ id, onClose }: { id: string; onClose: () => void }) {
                         <Check className="size-3.5 text-primary" aria-hidden /> Read {when(r.readAt)}
                       </span>
                     ) : (
-                      <span className="text-xs text-muted-foreground">Not read yet</span>
+                      <span className="text-xs text-muted-foreground">{t("Not read yet")}</span>
                     )}
                   </li>
                 ))}
@@ -221,9 +220,7 @@ function Receipts({ id, onClose }: { id: string; onClose: () => void }) {
           </div>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Close
-          </Button>
+          <Button variant="outline" onClick={onClose}>{t("Close")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -262,10 +259,10 @@ function Compose({ onClose, onSent }: { onClose: () => void; onSent: () => void 
           <DialogTitle>New message</DialogTitle>
         </DialogHeader>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          <Field label="Subject" htmlFor="m-subject">
+          <Field label={t("Subject")} htmlFor="m-subject">
             <Input id="m-subject" required maxLength={160} value={subject} onChange={(e) => setSubject(e.target.value)} />
           </Field>
-          <Field label="Message" htmlFor="m-body">
+          <Field label={t("Message")} htmlFor="m-body">
             <textarea
               id="m-body"
               required
@@ -276,7 +273,7 @@ function Compose({ onClose, onSent }: { onClose: () => void; onSent: () => void 
               className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
             />
           </Field>
-          <Field label="Priority" htmlFor="m-priority">
+          <Field label={t("Priority")} htmlFor="m-priority">
             <Select id="m-priority" value={priority} onChange={(e) => setPriority(e.target.value as AnnouncePriority)}>
               {ANNOUNCE_PRIORITIES.map((p) => (
                 <option key={p} value={p}>
@@ -286,10 +283,9 @@ function Compose({ onClose, onSent }: { onClose: () => void; onSent: () => void 
             </Select>
           </Field>
           <fieldset className="flex flex-col gap-2 text-sm">
-            <legend className="mb-1 font-medium">Send to</legend>
+            <legend className="mb-1 font-medium">{t("Send to")}</legend>
             <label className="flex items-center gap-2">
-              <input type="checkbox" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} /> Everyone with an account
-            </label>
+              <input type="checkbox" checked={everyone} onChange={(e) => setEveryone(e.target.checked)} />{t("Everyone with an account")}</label>
             {!everyone &&
               AUDIENCE_ROLES.map((r) => (
                 <label key={r} className="flex items-center gap-2 pl-6">
@@ -300,12 +296,8 @@ function Compose({ onClose, onSent }: { onClose: () => void; onSent: () => void 
           </fieldset>
           <ErrorText>{error}</ErrorText>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={busy}>
-              Send
-            </Button>
+            <Button type="button" variant="outline" onClick={onClose}>{t("Cancel")}</Button>
+            <Button type="submit" disabled={busy}>{t("Send")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

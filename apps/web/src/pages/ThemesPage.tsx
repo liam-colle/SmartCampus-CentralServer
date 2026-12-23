@@ -12,6 +12,7 @@ import type { Device } from "@/lib/types";
 import { FACULTY_ALERT_CSS, FACULTY_PAGE_CSS } from "@/lib/facultyPageCss";
 import { useFetch } from "@/lib/useFetch";
 import { cn } from "@/lib/utils";
+import { t , ask } from "@/i18n";
 
 interface Tokens {
   mode?: "light" | "dark";
@@ -142,18 +143,17 @@ export function ThemesPage() {
   return (
     <div>
       <PageHeader
-        title="Themes"
-        description="The look of the door units and the Faculty screens: colours, font, text size and corners as JSON, and optional CSS for the Faculty screens. Emergency alerts keep their colour, wording and alarm, and can only be dressed through the section below."
+        title={t("Themes")}
+        description={t("The look of the door units and the Faculty screens: colours, font, text size and corners as JSON, and optional CSS for the Faculty screens. Emergency alerts keep their colour, wording and alarm, and can only be dressed through the section below.")}
         actions={
           <Button onClick={() => setSelected("new")}>
-            <Plus /> New theme
-          </Button>
+            <Plus />{t("New theme")}</Button>
         }
       />
       <ErrorText>{themes.error ?? schema.error}</ErrorText>
 
       <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
-        <nav aria-label="Themes" className="flex flex-col gap-1">
+        <nav aria-label={t("Themes")} className="flex flex-col gap-1">
           {themes.data?.items.map((t) => (
             <button
               key={t.id}
@@ -167,7 +167,7 @@ export function ThemesPage() {
               <span className="text-xs text-muted-foreground">v{t.version}</span>
             </button>
           ))}
-          {themes.data?.items.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">No theme yet. Devices use their own look.</p>}
+          {themes.data?.items.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">{t("No theme yet. Devices use their own look.")}</p>}
         </nav>
 
         <div className="flex min-w-0 flex-col gap-6">
@@ -265,7 +265,7 @@ function Editor({ theme, schema, onSaved, onDeleted }: { theme: Theme; schema: S
   }
 
   async function remove() {
-    if (!confirm(`Delete the theme “${theme.name}”?`)) return;
+    if (!ask(`Delete the theme “${theme.name}”?`)) return;
     setError(null);
     try {
       await api(`/themes/${theme.id}`, { method: "DELETE" });
@@ -310,7 +310,7 @@ function Editor({ theme, schema, onSaved, onDeleted }: { theme: Theme; schema: S
       try {
         result = await send(false);
       } catch (e) {
-        if (!(e instanceof ApiError) || e.status !== 409 || !confirm("A theme with this name exists. Replace it with a new version?")) throw e;
+        if (!(e instanceof ApiError) || e.status !== 409 || !ask("A theme with this name exists. Replace it with a new version?")) throw e;
         result = await send(true);
       }
       fontLibrary.reload();
@@ -347,16 +347,16 @@ function Editor({ theme, schema, onSaved, onDeleted }: { theme: Theme; schema: S
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Name" htmlFor="t-name">
+            <Field label={t("Name")} htmlFor="t-name">
               <Input id="t-name" required maxLength={schema.limits.name} value={draft.name} onChange={(e) => edit({ name: e.target.value })} />
             </Field>
-            <Field label="Description (optional)" htmlFor="t-desc">
+            <Field label={t("Description (optional)")} htmlFor="t-desc">
               <Input id="t-desc" maxLength={200} value={draft.description} onChange={(e) => edit({ description: e.target.value })} />
             </Field>
           </div>
 
           <fieldset>
-            <legend className="mb-3 text-sm leading-none font-medium">Colours</legend>
+            <legend className="mb-3 text-sm leading-none font-medium">{t("Colours")}</legend>
             <div className="grid gap-3 sm:grid-cols-2">
               {schema.colors.map((name) => {
                 const value = draft.tokens.colors?.[name];
@@ -368,9 +368,7 @@ function Editor({ theme, schema, onSaved, onDeleted }: { theme: Theme; schema: S
                       <span className="block font-mono text-xs text-muted-foreground">{value ?? "app default"}</span>
                     </span>
                     {value && (
-                      <Button type="button" variant="ghost" size="sm" onClick={() => setColor(name, undefined)} aria-label={`Unset ${COLOR_LABEL[name] ?? name}`}>
-                        Unset
-                      </Button>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => setColor(name, undefined)} aria-label={`Unset ${COLOR_LABEL[name] ?? name}`}>{t("Unset")}</Button>
                     )}
                   </div>
                 );
@@ -379,16 +377,16 @@ function Editor({ theme, schema, onSaved, onDeleted }: { theme: Theme; schema: S
           </fieldset>
 
           <div className="grid gap-4 sm:grid-cols-4">
-            <Field label="Mode" htmlFor="t-mode">
+            <Field label={t("Mode")} htmlFor="t-mode">
               <Select id="t-mode" value={draft.tokens.mode ?? ""} onChange={(e) => edit({ tokens: { ...draft.tokens, mode: (e.target.value || undefined) as Tokens["mode"] } })}>
-                <option value="">App default</option>
-                <option value="light">Light</option>
-                <option value="dark">Dark</option>
+                <option value="">{t("App default")}</option>
+                <option value="light">{t("Light")}</option>
+                <option value="dark">{t("Dark")}</option>
               </Select>
             </Field>
-            <Field label="Font" htmlFor="t-font">
+            <Field label={t("Font")} htmlFor="t-font">
               <Select id="t-font" value={draft.tokens.typography?.fontFamily ?? ""} onChange={(e) => edit({ tokens: { ...draft.tokens, typography: { ...draft.tokens.typography, fontFamily: e.target.value || undefined } } })}>
-                <option value="">App default</option>
+                <option value="">{t("App default")}</option>
                 {schema.fonts.map((f) => (
                   <option key={f} value={f}>
                     {FONT_LABEL[f] ?? f}
@@ -405,16 +403,16 @@ function Editor({ theme, schema, onSaved, onDeleted }: { theme: Theme; schema: S
           </div>
 
           <fieldset>
-            <legend className="mb-1 text-sm leading-none font-medium">Font files (optional)</legend>
+            <legend className="mb-1 text-sm leading-none font-medium">{t("Font files (optional)")}</legend>
             <p className="mb-3 text-xs text-muted-foreground">
               TTF, OTF, WOFF or WOFF2, up to {schema.limits.fontBytes / 1024 / 1024} MB. Door units can only read TTF and OTF, so use those if the theme is for doors. Devices download them once and check them. Without one, the font above is used. In the CSS,
-              <span className="font-mono"> var(--font-heading)</span> and <span className="font-mono">var(--font-mono)</span> give the other two.
+              <span className="font-mono">{t("var(--font-heading)")}</span> and <span className="font-mono">{t("var(--font-mono)")}</span> give the other two.
             </p>
             <div className="grid gap-4 sm:grid-cols-3">
               {schema.fontSlots.map((slot) => (
                 <Field key={slot} label={SLOT_LABEL[slot] ?? slot} htmlFor={`t-font-${slot}`}>
                   <Select id={`t-font-${slot}`} value={draft.fonts[slot] ?? ""} onChange={(e) => setFont(slot, e.target.value)}>
-                    <option value="">No file</option>
+                    <option value="">{t("No file")}</option>
                     {fontLibrary.data?.items.map((f) => (
                       <option key={f.id} value={f.id}>
                         {f.name}
@@ -425,19 +423,18 @@ function Editor({ theme, schema, onSaved, onDeleted }: { theme: Theme; schema: S
               ))}
             </div>
             <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => fontFile.current?.click()}>
-              <Upload /> Upload a font
-            </Button>
-            <input ref={fontFile} type="file" accept=".woff2,.woff,.ttf,.otf,font/*" className="sr-only" aria-label="Font file" onChange={(e) => (e.target.files?.[0] && void uploadFont(e.target.files[0]), (e.target.value = ""))} />
+              <Upload />{t("Upload a font")}</Button>
+            <input ref={fontFile} type="file" accept=".woff2,.woff,.ttf,.otf,font/*" className="sr-only" aria-label={t("Font file")} onChange={(e) => (e.target.files?.[0] && void uploadFont(e.target.files[0]), (e.target.value = ""))} />
           </fieldset>
 
           <fieldset>
-            <legend className="mb-1 text-sm leading-none font-medium">Emergency screens (optional)</legend>
+            <legend className="mb-1 text-sm leading-none font-medium">{t("Emergency screens (optional)")}</legend>
             <p className="mb-3 text-xs text-muted-foreground">
               An alert keeps its colour, its wording, its alarm and its white text whatever the theme says. A theme can only choose the points below; anything a device cannot apply
               shows the default alert.
             </p>
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Frame" htmlFor="t-em-frame">
+              <Field label={t("Frame")} htmlFor="t-em-frame">
                 <Select id="t-em-frame" value={draft.emergency.frame ?? "stripes"} onChange={(e) => setAlert({ frame: e.target.value })}>
                   {schema.emergencyFrames.map((f) => (
                     <option key={f} value={f}>
@@ -450,9 +447,7 @@ function Editor({ theme, schema, onSaved, onDeleted }: { theme: Theme; schema: S
                 <input id="t-em-radius" type="range" min={0} max={schema.limits.radiusMax} step={1} value={draft.emergency.radius ?? 10} onChange={(e) => setAlert({ radius: Number(e.target.value) })} className="w-full accent-primary" />
               </Field>
               <label className="flex items-center gap-2 self-end pb-2 text-sm">
-                <input type="checkbox" checked={draft.emergency.fonts ?? false} onChange={(e) => setAlert({ fonts: e.target.checked })} className="size-4 accent-primary" />
-                Use the theme's font files
-              </label>
+                <input type="checkbox" checked={draft.emergency.fonts ?? false} onChange={(e) => setAlert({ fonts: e.target.checked })} className="size-4 accent-primary" />{t("Use the theme's font files")}</label>
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {(["background", "card"] as const).map((name) => {
@@ -466,9 +461,7 @@ function Editor({ theme, schema, onSaved, onDeleted }: { theme: Theme; schema: S
                       <span className="block font-mono text-xs text-muted-foreground">{value ?? "app default"}</span>
                     </span>
                     {value && (
-                      <Button type="button" variant="ghost" size="sm" onClick={() => setAlertColor(name, undefined)} aria-label={`Unset ${label}`}>
-                        Unset
-                      </Button>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => setAlertColor(name, undefined)} aria-label={`Unset ${label}`}>{t("Unset")}</Button>
                     )}
                   </div>
                 );
@@ -481,7 +474,7 @@ function Editor({ theme, schema, onSaved, onDeleted }: { theme: Theme; schema: S
             )}
           </fieldset>
 
-          <Field label="CSS for the Faculty screens (optional)" htmlFor="t-css" hint={`${draft.css.length} / ${schema.limits.css}. Door units ignore it. No url(), @import or @font-face: nothing is loaded from elsewhere, fonts come from the files above.`}>
+          <Field label={t("CSS for the Faculty screens (optional)")} htmlFor="t-css" hint={`${draft.css.length} / ${schema.limits.css}. Door units ignore it. No url(), @import or @font-face: nothing is loaded from elsewhere, fonts come from the files above.`}>
             <textarea
               id="t-css"
               rows={7}
@@ -503,30 +496,24 @@ function Editor({ theme, schema, onSaved, onDeleted }: { theme: Theme; schema: S
             <Button type="button" onClick={() => void save()} disabled={busy || !draft.name.trim() || !dirty || hints.length > 0 || alertProblems.length > 0}>
               {busy ? "Saving…" : isNew ? "Create theme" : "Save theme"}
             </Button>
-            {saved && !dirty && <span role="status" className="text-sm text-primary">Saved.</span>}
+            {saved && !dirty && <span role="status" className="text-sm text-primary">{t("Saved.")}</span>}
             <span className="ml-auto flex flex-wrap gap-2">
               <Button type="button" variant="outline" size="sm" onClick={() => zipFile.current?.click()}>
-                <Upload /> Import ZIP
-              </Button>
-              <input ref={zipFile} type="file" accept=".zip,application/zip" className="sr-only" aria-label="Theme bundle (.zip)" onChange={(e) => (e.target.files?.[0] && void importZip(e.target.files[0]), (e.target.value = ""))} />
+                <Upload />{t("Import ZIP")}</Button>
+              <input ref={zipFile} type="file" accept=".zip,application/zip" className="sr-only" aria-label={t("Theme bundle (.zip)")} onChange={(e) => (e.target.files?.[0] && void importZip(e.target.files[0]), (e.target.value = ""))} />
               <Button type="button" variant="outline" size="sm" onClick={() => jsonFile.current?.click()}>
-                <Upload /> Import JSON
-              </Button>
-              <input ref={jsonFile} type="file" accept="application/json,.json" className="sr-only" aria-label="Theme JSON file" onChange={(e) => (e.target.files?.[0] && void importJson(e.target.files[0]), (e.target.value = ""))} />
+                <Upload />{t("Import JSON")}</Button>
+              <input ref={jsonFile} type="file" accept="application/json,.json" className="sr-only" aria-label={t("Theme JSON file")} onChange={(e) => (e.target.files?.[0] && void importJson(e.target.files[0]), (e.target.value = ""))} />
               <Button type="button" variant="outline" size="sm" onClick={() => cssFile.current?.click()}>
-                <Upload /> Import CSS
-              </Button>
-              <input ref={cssFile} type="file" accept="text/css,.css" className="sr-only" aria-label="Theme CSS file" onChange={(e) => (e.target.files?.[0] && void e.target.files[0].text().then((css) => edit({ css })), (e.target.value = ""))} />
+                <Upload />{t("Import CSS")}</Button>
+              <input ref={cssFile} type="file" accept="text/css,.css" className="sr-only" aria-label={t("Theme CSS file")} onChange={(e) => (e.target.files?.[0] && void e.target.files[0].text().then((css) => edit({ css })), (e.target.value = ""))} />
               <Button type="button" variant="outline" size="sm" onClick={() => download(`${slug}.json`, JSON.stringify({ name: draft.name, description: draft.description, tokens: draft.tokens, fontNames: fontNamesOf(draft.fonts), emergency: draft.emergency, css: draft.css }, null, 2), "application/json")}>
-                <Download /> JSON
-              </Button>
+                <Download />{t("JSON")}</Button>
               <Button type="button" variant="outline" size="sm" disabled={!draft.css} onClick={() => download(`${slug}.css`, draft.css, "text/css")}>
-                <Download /> CSS
-              </Button>
+                <Download />{t("CSS")}</Button>
               {!isNew && (
                 <Button type="button" variant="outline" size="sm" onClick={() => void remove()}>
-                  <Trash2 /> Delete
-                </Button>
+                  <Trash2 />{t("Delete")}</Button>
               )}
             </span>
           </div>
@@ -605,11 +592,11 @@ function Preview({ theme }: { theme: Theme }) {
 ${FACULTY_PAGE_CSS}
 :root{${facultyVariables(theme, fontData)}}</style><style>${theme.css.replace(/<\/style/gi, "")}</style>
 <div class="screen page-board"><header class="header"><div class="header-brand"><div><h1>Faculty information</h1><p>Information board</p></div></div>
-<div class="header-time"><div class="date"><span class="weekday">Thursday</span><span class="full-date">19 November 2026</span></div><span class="divider"></span><time class="clock">16:57</time></div></header>
+<div class="header-time"><div class="date"><span class="weekday">{t("Thursday")}</span><span class="full-date">19 November 2026</span></div><span class="divider"></span><time class="clock">16:57</time></div></header>
 <main class="scene" style="grid-template-columns:1fr;grid-template-rows:1fr"><div class="tile-board news-tile">
 <section class="card announcements"><div class="card-head"><h2>Announcements</h2></div><ul><li class="announcement priority-important"><strong>Exam room moved</strong><p>The algorithms exam is now in B2-104.</p></li></ul></section>
-<section class="card news"><div class="card-head"><h2>News</h2></div><ul class="news-list"><li class="news-card priority-important"><b class="ticker-tag tag-important">IMPORTANT</b><div><strong>Open day on Saturday</strong><p>Welcome the visitors at the main entrance.</p></div></li>
-<li class="news-card"><b class="ticker-tag">INFO</b><div><strong>New printers</strong><p>Available on every floor.</p></div></li></ul></section></div></main></div>`,
+<section class="card news"><div class="card-head"><h2>News</h2></div><ul class="news-list"><li class="news-card priority-important"><b class="ticker-tag tag-important">{t("IMPORTANT")}</b><div><strong>Open day on Saturday</strong><p>Welcome the visitors at the main entrance.</p></div></li>
+<li class="news-card"><b class="ticker-tag">{t("INFO")}</b><div><strong>New printers</strong><p>Available on every floor.</p></div></li></ul></section></div></main></div>`,
     [theme.tokens, theme.css, fontFaces],
   );
   const alertDoc = useMemo(
@@ -618,7 +605,7 @@ ${FACULTY_PAGE_CSS}
 ${FACULTY_ALERT_CSS}</style>
 <div class="emergency${theme.emergency.frame === "bar" ? " frame-bar" : ""}" data-kind="fire" style="--accent:#ff5a36;${alertVariables(theme, fontData)}" role="alert"><div class="alert-frame">
 <div class="alert-head"><span>&gt;&gt; SMART CAMPUS SECURITY SYSTEM [S.C.S.S]</span><span>[Building B] <time>16:57</time></span></div>
-<div class="alert-title"><h1>Fire alert</h1></div><p class="alert-detail">Fire detected in the building.</p><p class="alert-call">&gt;&gt; Evacuate now &lt;&lt;</p>
+<div class="alert-title"><h1>Fire alert</h1></div><p class="alert-detail">{t("Fire detected in the building.")}</p><p class="alert-call">&gt;&gt; Evacuate now &lt;&lt;</p>
 <ol class="steps"><li><span>&gt;&gt;</span> 1. Use the stairs. Do not use elevators.</li><li><span>&gt;&gt;</span> 2. Leave belongings. Go to the nearest exit now.</li><li><span>&gt;&gt;</span> 3. Assemble outside. Go to the assembly point.</li></ol>
 <p class="alert-foot"><span>&gt;&gt; EMERGENCY SERVICES</span><strong>[112]</strong></p><div class="stripes"></div></div></div>`,
     [theme.emergency, theme.fonts, fontFaces],
@@ -627,28 +614,25 @@ ${FACULTY_ALERT_CSS}</style>
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Palette className="size-4" /> Preview
-        </CardTitle>
+          <Palette className="size-4" />{t("Preview")}</CardTitle>
         <CardDescription>The Faculty screen is drawn with the screen's own stylesheet and your theme on top. The door unit is an approximation.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6 md:grid-cols-[minmax(0,1fr)_16rem]">
         <div>
-          <div className="mb-2 text-xs font-medium text-muted-foreground">Faculty screen (with your CSS)</div>
-          <iframe title="Faculty screen preview" sandbox="" srcDoc={srcDoc} className="aspect-video w-full rounded-lg border bg-white" />
-          <div className="mt-4 mb-2 text-xs font-medium text-muted-foreground">Faculty screen during an alert (fire, as an example)</div>
-          <iframe title="Faculty alert preview" sandbox="" srcDoc={alertDoc} className="aspect-video w-full rounded-lg border bg-black" />
+          <div className="mb-2 text-xs font-medium text-muted-foreground">{t("Faculty screen (with your CSS)")}</div>
+          <iframe title={t("Faculty screen preview")} sandbox="" srcDoc={srcDoc} className="aspect-video w-full rounded-lg border bg-white" />
+          <div className="mt-4 mb-2 text-xs font-medium text-muted-foreground">{t("Faculty screen during an alert (fire, as an example)")}</div>
+          <iframe title={t("Faculty alert preview")} sandbox="" srcDoc={alertDoc} className="aspect-video w-full rounded-lg border bg-black" />
         </div>
         <div>
-          <div className="mb-2 text-xs font-medium text-muted-foreground">Door unit</div>
+          <div className="mb-2 text-xs font-medium text-muted-foreground">{t("Door unit")}</div>
           <style>{fontFaces}</style>
           <div className="mx-auto aspect-[3/4] w-48 overflow-hidden border-4 border-neutral-800 p-3" style={{ background: bg, color: c.text, borderRadius: radius + 8, fontFamily: slotFont("body"), fontSize: 12 * scale }}>
             <div style={{ color: c.muted }}>B2-104 · Floor 1</div>
-            <div style={{ fontSize: "1.8em", fontWeight: 700, fontFamily: slotFont("heading") }}>Lab</div>
-            <div className="mt-3 inline-block px-3 py-1 font-medium" style={{ background: c.primary, color: c.primaryText, borderRadius: radius }}>
-              Free
-            </div>
+            <div style={{ fontSize: "1.8em", fontWeight: 700, fontFamily: slotFont("heading") }}>{t("Lab")}</div>
+            <div className="mt-3 inline-block px-3 py-1 font-medium" style={{ background: c.primary, color: c.primaryText, borderRadius: radius }}>{t("Free")}</div>
             <div className="mt-4 p-2" style={{ background: c.surface, border: `1px solid ${c.border}`, borderRadius: radius }}>
-              <div style={{ color: c.muted }}>Next</div>
+              <div style={{ color: c.muted }}>{t("Next")}</div>
               <div>Algorithms, 14:00</div>
             </div>
           </div>
@@ -705,7 +689,7 @@ function Assignments({ themes }: { themes: Theme[] }) {
               </Button>
             </li>
           ))}
-          {list.data?.items.length === 0 && <li className="py-2 text-muted-foreground">No assignment yet.</li>}
+          {list.data?.items.length === 0 && <li className="py-2 text-muted-foreground">{t("No assignment yet.")}</li>}
         </ul>
         <form
           className="grid items-end gap-3 sm:grid-cols-[9rem_1fr_1fr_auto]"
@@ -714,28 +698,28 @@ function Assignments({ themes }: { themes: Theme[] }) {
             if (themeId && key) void put(scope, key, themeId);
           }}
         >
-          <Field label="Applies to" htmlFor="a-scope">
+          <Field label={t("Applies to")} htmlFor="a-scope">
             <Select id="a-scope" value={scope} onChange={(e) => setScope(e.target.value as Assignment["scope"])}>
-              <option value="default">All of a kind</option>
-              <option value="group">A group</option>
-              <option value="device">One device</option>
+              <option value="default">{t("All of a kind")}</option>
+              <option value="group">{t("A group")}</option>
+              <option value="device">{t("One device")}</option>
             </Select>
           </Field>
           <Field label={scope === "default" ? "Kind" : scope === "group" ? "Group" : "Device"} htmlFor="a-key">
             <Select id="a-key" value={key} onChange={(e) => setKey(e.target.value)}>
               {scope === "default" && (
                 <>
-                  <option value="door">Door units</option>
-                  <option value="display">Faculty screens</option>
+                  <option value="door">{t("Door units")}</option>
+                  <option value="display">{t("Faculty screens")}</option>
                 </>
               )}
               {scope === "group" && groups.map((g) => <option key={g} value={g}>{g}</option>)}
               {scope === "device" && themed.map((d) => <option key={d.id} value={d.id}>{d.name || d.id}</option>)}
             </Select>
           </Field>
-          <Field label="Theme" htmlFor="a-theme">
+          <Field label={t("Theme")} htmlFor="a-theme">
             <Select id="a-theme" value={themeId} onChange={(e) => setThemeId(e.target.value)}>
-              <option value="">Choose…</option>
+              <option value="">{t("Choose…")}</option>
               {themes.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
@@ -743,9 +727,7 @@ function Assignments({ themes }: { themes: Theme[] }) {
               ))}
             </Select>
           </Field>
-          <Button type="submit" disabled={!themeId || !key}>
-            Apply
-          </Button>
+          <Button type="submit" disabled={!themeId || !key}>{t("Apply")}</Button>
         </form>
       </CardContent>
     </Card>

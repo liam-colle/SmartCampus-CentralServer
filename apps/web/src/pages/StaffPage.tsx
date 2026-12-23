@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api } from "@/lib/api";
 import { GROUPS, GROUP_LABEL, SERVICES, SERVICE_LABEL, type Group, type Page, type Service, type StaffMember } from "@/lib/types";
 import { useDebounced, useFetch } from "@/lib/useFetch";
+import { t , ask } from "@/i18n";
 
 const PAGE_SIZE = 25;
 
@@ -53,19 +54,18 @@ export function StaffPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">Staff</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Staff")}</h1>
         <Button onClick={() => setEditing("new")}>
-          <Plus /> Add person
-        </Button>
+          <Plus />{t("Add person")}</Button>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input aria-label="Search people" placeholder="Search name, email, department…" className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input aria-label={t("Search people")} placeholder={t("Search name, email, department…")} className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <Select aria-label="Group" value={group} onChange={(e) => setGroup(e.target.value)}>
-          <option value="">All groups</option>
+        <Select aria-label={t("Group")} value={group} onChange={(e) => setGroup(e.target.value)}>
+          <option value="">{t("All groups")}</option>
           {GROUPS.map((g) => (
             <option key={g} value={g}>
               {GROUP_LABEL[g]}
@@ -121,9 +121,9 @@ export function StaffPage() {
                         variant="ghost"
                         size="icon"
                         aria-label={`Reset two-factor authentication of ${m.name}`}
-                        title="Reset two-factor authentication"
+                        title={t("Reset two-factor authentication")}
                         onClick={() =>
-                          confirm(`Reset two-factor authentication for ${m.name}? They are signed out and must set it up again.`) &&
+                          ask(`Reset two-factor authentication for ${m.name}? They are signed out and must set it up again.`) &&
                           void run(() => api(`/users/${m.id}/two-factor/reset`, { method: "POST" }), `Two-factor authentication reset for ${m.name}.`)
                         }
                       >
@@ -135,7 +135,7 @@ export function StaffPage() {
                         variant="ghost"
                         size="icon"
                         aria-label={`Delete ${m.name}`}
-                        onClick={() => confirm(`Delete ${m.name}? This cannot be undone.`) && void run(() => api(`/users/${m.id}`, { method: "DELETE" }))}
+                        onClick={() => ask(`Delete ${m.name}? This cannot be undone.`) && void run(() => api(`/users/${m.id}`, { method: "DELETE" }))}
                       >
                         <Trash2 />
                       </Button>
@@ -147,9 +147,7 @@ export function StaffPage() {
           ))}
           {!list.loading && list.data?.items.length === 0 && (
             <TableRow>
-              <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
-                No one matches.
-              </TableCell>
+              <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">{t("No one matches.")}</TableCell>
             </TableRow>
           )}
         </TableBody>
@@ -158,13 +156,9 @@ export function StaffPage() {
       <div className="flex items-center justify-between text-sm text-muted-foreground">
         <span>{total} {total === 1 ? "person" : "people"}</span>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-            Previous
-          </Button>
+          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t("Previous")}</Button>
           <span className="font-mono">{page} / {pages}</span>
-          <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>
-            Next
-          </Button>
+          <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>{t("Next")}</Button>
         </div>
       </div>
 
@@ -246,15 +240,15 @@ function StaffDialog({
         </DialogHeader>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Name" htmlFor="s-name">
+            <Field label={t("Name")} htmlFor="s-name">
               <Input id="s-name" required maxLength={100} value={form.name} onChange={set("name")} />
             </Field>
-            <Field label="Email" htmlFor="s-email" hint="Not needed for someone who only uses a card.">
+            <Field label={t("Email")} htmlFor="s-email" hint="Not needed for someone who only uses a card.">
               <Input id="s-email" type="email" value={form.email} onChange={set("email")} />
             </Field>
           </div>
           <fieldset className="flex flex-col gap-2" disabled={self}>
-            <legend className="mb-1 text-sm font-medium">Groups</legend>
+            <legend className="mb-1 text-sm font-medium">{t("Groups")}</legend>
             <div className="flex flex-wrap gap-x-5 gap-y-2">
               {GROUPS.map((g) => (
                 <label key={g} className="flex items-center gap-2 text-sm">
@@ -270,24 +264,22 @@ function StaffDialog({
                 </label>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground">
-              Administrators and operators open the maintenance menu when their card is read. A person can be a student and an operator.
-            </p>
+            <p className="text-xs text-muted-foreground">{t("Administrators and operators open the maintenance menu when their card is read. A person can be a student and an operator.")}</p>
           </fieldset>
-          <Field label="Card serial number" htmlFor="s-card" hint="Hex, any notation (04:A2:2B:1C). Empty removes the card.">
+          <Field label={t("Card serial number")} htmlFor="s-card" hint="Hex, any notation (04:A2:2B:1C). Empty removes the card.">
             <Input id="s-card" className="font-mono" maxLength={40} value={form.cardUid} onChange={set("cardUid")} />
           </Field>
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Department" htmlFor="s-dept">
+            <Field label={t("Department")} htmlFor="s-dept">
               <Input id="s-dept" maxLength={100} value={form.department} onChange={set("department")} />
             </Field>
-            <Field label="Job title" htmlFor="s-title">
+            <Field label={t("Job title")} htmlFor="s-title">
               <Input id="s-title" maxLength={100} value={form.jobTitle} onChange={set("jobTitle")} />
             </Field>
           </div>
-          <Field label="Faculty service" htmlFor="s-service" hint="Choose a service to list this person on the Faculty screens, where they (or you) can show their availability.">
+          <Field label={t("Faculty service")} htmlFor="s-service" hint="Choose a service to list this person on the Faculty screens, where they (or you) can show their availability.">
             <Select id="s-service" value={form.service} onChange={set("service")}>
-              <option value="">Not listed</option>
+              <option value="">{t("Not listed")}</option>
               {SERVICES.map((s) => (
                 <option key={s} value={s}>
                   {SERVICE_LABEL[s]}
@@ -295,7 +287,7 @@ function StaffDialog({
               ))}
             </Select>
           </Field>
-          <Field label="Phone" htmlFor="s-phone">
+          <Field label={t("Phone")} htmlFor="s-phone">
             <Input id="s-phone" type="tel" maxLength={40} value={form.phone} onChange={set("phone")} />
           </Field>
           <Field
@@ -307,21 +299,15 @@ function StaffDialog({
           </Field>
           {!member && (
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="accent-primary" checked={form.sendInvite} onChange={(e) => setForm({ ...form, sendInvite: e.target.checked })} />
-              Email an invitation to choose a password
-            </label>
+              <input type="checkbox" className="accent-primary" checked={form.sendInvite} onChange={(e) => setForm({ ...form, sendInvite: e.target.checked })} />{t("Email an invitation to choose a password")}</label>
           )}
           {member && !self && (
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="accent-primary" checked={form.disabled} onChange={(e) => setForm({ ...form, disabled: e.target.checked })} />
-              Account disabled
-            </label>
+              <input type="checkbox" className="accent-primary" checked={form.disabled} onChange={(e) => setForm({ ...form, disabled: e.target.checked })} />{t("Account disabled")}</label>
           )}
           <ErrorText>{error}</ErrorText>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{t("Cancel")}</Button>
             <Button type="submit" disabled={busy}>
               {busy ? "Saving…" : "Save"}
             </Button>

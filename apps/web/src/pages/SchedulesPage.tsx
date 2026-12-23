@@ -27,6 +27,7 @@ import {
   type VoiceCatalogue,
 } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
+import { t , ask } from "@/i18n";
 
 /** Announcements that send themselves: at a date, every day or week, or when a room changes status. */
 export function SchedulesPage() {
@@ -52,12 +53,11 @@ export function SchedulesPage() {
   return (
     <div>
       <PageHeader
-        title="Schedules"
-        description="Announcements that send themselves. Times follow the campus time zone. A run that the server missed by more than ten minutes is skipped, not sent late."
+        title={t("Schedules")}
+        description={t("Announcements that send themselves. Times follow the campus time zone. A run that the server missed by more than ten minutes is skipped, not sent late.")}
         actions={
           <Button onClick={() => setCreating(true)}>
-            <Plus /> New schedule
-          </Button>
+            <Plus />{t("New schedule")}</Button>
         }
       />
       <ErrorText>{list.error ?? actionError}</ErrorText>
@@ -85,23 +85,23 @@ export function SchedulesPage() {
               <TableCell className="text-muted-foreground">{describeTrigger(s.trigger, statusLabel)}</TableCell>
               <TableCell>
                 {!s.enabled ? (
-                  <Badge variant="muted">Paused</Badge>
+                  <Badge variant="muted">{t("Paused")}</Badge>
                 ) : s.nextRunAt ? (
                   new Date(s.nextRunAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
                 ) : s.trigger.type === "status" ? (
-                  <span className="text-muted-foreground">On status change</span>
+                  <span className="text-muted-foreground">{t("On status change")}</span>
                 ) : (
-                  <Badge variant="muted">Done</Badge>
+                  <Badge variant="muted">{t("Done")}</Badge>
                 )}
               </TableCell>
               <TableCell>
-                {s.lastRunAt ? <span className="text-muted-foreground">{timeAgo(s.lastRunAt)}, {s.runCount} run{s.runCount === 1 ? "" : "s"}</span> : <span className="text-muted-foreground">Never</span>}
+                {s.lastRunAt ? <span className="text-muted-foreground">{timeAgo(s.lastRunAt)}, {s.runCount} run{s.runCount === 1 ? "" : "s"}</span> : <span className="text-muted-foreground">{t("Never")}</span>}
                 {s.lastError && <div className="max-w-xs text-xs text-destructive">{s.lastError}</div>}
               </TableCell>
               <TableCell>
                 <div className="flex justify-end gap-1">
                   {s.targets && (
-                    <Button variant="ghost" size="icon" aria-label={`Run ${s.name} now`} title="Run now" onClick={() => void run(() => api(`/schedules/${s.id}/run`, { method: "POST", body: {} }), "Sent.")}>
+                    <Button variant="ghost" size="icon" aria-label={`Run ${s.name} now`} title={t("Run now")} onClick={() => void run(() => api(`/schedules/${s.id}/run`, { method: "POST", body: {} }), "Sent.")}>
                       <Zap />
                     </Button>
                   )}
@@ -118,7 +118,7 @@ export function SchedulesPage() {
                     variant="ghost"
                     size="icon"
                     aria-label={`Delete ${s.name}`}
-                    onClick={() => confirm(`Delete the schedule "${s.name}"?`) && void run(() => api(`/schedules/${s.id}`, { method: "DELETE" }))}
+                    onClick={() => ask(`Delete the schedule "${s.name}"?`) && void run(() => api(`/schedules/${s.id}`, { method: "DELETE" }))}
                   >
                     <Trash2 />
                   </Button>
@@ -129,8 +129,7 @@ export function SchedulesPage() {
           {!list.loading && list.data?.items.length === 0 && (
             <TableRow>
               <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
-                <CalendarClock className="mx-auto mb-2 size-6" /> No schedule yet.
-              </TableCell>
+                <CalendarClock className="mx-auto mb-2 size-6" />{t("No schedule yet.")}</TableCell>
             </TableRow>
           )}
         </TableBody>
@@ -216,16 +215,16 @@ function ScheduleDialog({ statuses, onClose, onSaved }: { statuses: RoomStatusDe
           <DialogTitle>New schedule</DialogTitle>
         </DialogHeader>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          <Field label="Name" htmlFor="sc-name">
+          <Field label={t("Name")} htmlFor="sc-name">
             <Input id="sc-name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
 
           <fieldset className="flex flex-col gap-4 rounded-lg border p-4">
-            <legend className="px-1 text-sm font-medium">What to announce</legend>
-            <Field label="Type" htmlFor="sc-kind">
+            <legend className="px-1 text-sm font-medium">{t("What to announce")}</legend>
+            <Field label={t("Type")} htmlFor="sc-kind">
               <Select id="sc-kind" value={kind} onChange={(e) => setKind(e.target.value as "text" | "voice")}>
-                <option value="text">A message on the screens</option>
-                {catalogue && <option value="voice">A voice on the speakers</option>}
+                <option value="text">{t("A message on the screens")}</option>
+                {catalogue && <option value="voice">{t("A voice on the speakers")}</option>}
               </Select>
             </Field>
             <TemplatePicker
@@ -238,11 +237,11 @@ function ScheduleDialog({ statuses, onClose, onSaved }: { statuses: RoomStatusDe
               }}
             />
             {kind === "text" && (
-              <Field label="Title (optional)" htmlFor="sc-title">
+              <Field label={t("Title (optional)")} htmlFor="sc-title">
                 <Input id="sc-title" maxLength={200} value={content.title} onChange={(e) => setContent({ ...content, title: e.target.value })} />
               </Field>
             )}
-            <Field label="Message" htmlFor="sc-text">
+            <Field label={t("Message")} htmlFor="sc-text">
               <textarea
                 id="sc-text"
                 required
@@ -255,13 +254,11 @@ function ScheduleDialog({ statuses, onClose, onSaved }: { statuses: RoomStatusDe
             </Field>
             {kind === "text" && (
               <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={soundChime} onChange={(e) => setSoundChime(e.target.checked)} className="size-4 accent-primary" />
-                Sound the chime of this priority
-              </label>
+                <input type="checkbox" checked={soundChime} onChange={(e) => setSoundChime(e.target.checked)} className="size-4 accent-primary" />{t("Sound the chime of this priority")}</label>
             )}
             {kind === "text" ? (
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Priority" htmlFor="sc-priority">
+                <Field label={t("Priority")} htmlFor="sc-priority">
                   <Select id="sc-priority" value={content.priority} onChange={(e) => setContent({ ...content, priority: e.target.value as AnnouncePriority })}>
                     {ANNOUNCE_PRIORITIES.map((p) => (
                       <option key={p} value={p}>
@@ -270,7 +267,7 @@ function ScheduleDialog({ statuses, onClose, onSaved }: { statuses: RoomStatusDe
                     ))}
                   </Select>
                 </Field>
-                <Field label="Stays for (minutes, optional)" htmlFor="sc-expires" hint="Empty: until cancelled.">
+                <Field label={t("Stays for (minutes, optional)")} htmlFor="sc-expires" hint="Empty: until cancelled.">
                   <Input id="sc-expires" type="number" min={1} max={10080} value={content.expires} onChange={(e) => setContent({ ...content, expires: e.target.value })} />
                 </Field>
               </div>
@@ -286,28 +283,28 @@ function ScheduleDialog({ statuses, onClose, onSaved }: { statuses: RoomStatusDe
           </fieldset>
 
           <fieldset className="flex flex-col gap-4 rounded-lg border p-4">
-            <legend className="px-1 text-sm font-medium">When</legend>
-            <Field label="Trigger" htmlFor="sc-trigger">
+            <legend className="px-1 text-sm font-medium">{t("When")}</legend>
+            <Field label={t("Trigger")} htmlFor="sc-trigger">
               <Select id="sc-trigger" value={trigger} onChange={(e) => setTrigger(e.target.value as TriggerKind)}>
-                <option value="once">Once, at a date and time</option>
-                <option value="daily">Every day</option>
-                <option value="weekly">Every week, on chosen days</option>
-                <option value="status">When a room changes status</option>
+                <option value="once">{t("Once, at a date and time")}</option>
+                <option value="daily">{t("Every day")}</option>
+                <option value="weekly">{t("Every week, on chosen days")}</option>
+                <option value="status">{t("When a room changes status")}</option>
               </Select>
             </Field>
             {trigger === "once" && (
-              <Field label="Date and time" htmlFor="sc-at">
+              <Field label={t("Date and time")} htmlFor="sc-at">
                 <Input id="sc-at" type="datetime-local" required value={when.at} onChange={(e) => setWhen({ ...when, at: e.target.value })} />
               </Field>
             )}
             {(trigger === "daily" || trigger === "weekly") && (
-              <Field label="Time" htmlFor="sc-time">
+              <Field label={t("Time")} htmlFor="sc-time">
                 <Input id="sc-time" type="time" required value={when.time} onChange={(e) => setWhen({ ...when, time: e.target.value })} className="max-w-40" />
               </Field>
             )}
             {trigger === "weekly" && (
               <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
-                <legend className="mb-1 text-sm font-medium">Days</legend>
+                <legend className="mb-1 text-sm font-medium">{t("Days")}</legend>
                 {WEEKDAYS.map((day, i) => (
                   <label key={day} className="flex items-center gap-2 text-sm">
                     <input
@@ -323,7 +320,7 @@ function ScheduleDialog({ statuses, onClose, onSaved }: { statuses: RoomStatusDe
             )}
             {status && (
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Status" htmlFor="sc-status">
+                <Field label={t("Status")} htmlFor="sc-status">
                   <Select id="sc-status" value={when.status} onChange={(e) => setWhen({ ...when, status: e.target.value })}>
                     {statuses.map((s) => (
                       <option key={s.key} value={s.key}>
@@ -332,9 +329,9 @@ function ScheduleDialog({ statuses, onClose, onSaved }: { statuses: RoomStatusDe
                     ))}
                   </Select>
                 </Field>
-                <Field label="Room" htmlFor="sc-room">
+                <Field label={t("Room")} htmlFor="sc-room">
                   <Select id="sc-room" value={when.roomId} onChange={(e) => setWhen({ ...when, roomId: e.target.value })}>
-                    <option value="">Any room</option>
+                    <option value="">{t("Any room")}</option>
                     {rooms.data?.items.map((r) => (
                       <option key={r.id} value={r.id}>
                         {r.building.code} {r.code}
@@ -347,21 +344,17 @@ function ScheduleDialog({ statuses, onClose, onSaved }: { statuses: RoomStatusDe
           </fieldset>
 
           <fieldset className="flex flex-col gap-3 rounded-lg border p-4">
-            <legend className="px-1 text-sm font-medium">Where</legend>
+            <legend className="px-1 text-sm font-medium">{t("Where")}</legend>
             {status && (
               <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" className="accent-primary" checked={roomScreens} onChange={(e) => setRoomScreens(e.target.checked)} />
-                Only the screens of the room that changed
-              </label>
+                <input type="checkbox" className="accent-primary" checked={roomScreens} onChange={(e) => setRoomScreens(e.target.checked)} />{t("Only the screens of the room that changed")}</label>
             )}
             {!(status && roomScreens) && <TargetPicker value={targets} onChange={setTargets} />}
           </fieldset>
 
           <ErrorText>{error}</ErrorText>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{t("Cancel")}</Button>
             <Button type="submit" disabled={busy}>
               {busy ? "Saving…" : "Create schedule"}
             </Button>

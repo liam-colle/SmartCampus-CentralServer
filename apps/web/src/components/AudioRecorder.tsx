@@ -1,6 +1,7 @@
 import { Mic, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { t } from "@/i18n";
 
 /** A recording longer than this is stopped by itself: a broadcast is a short message, not a lecture. */
 const MAX_RECORDING_SECONDS = 120;
@@ -63,7 +64,6 @@ export function AudioRecorder({ onRecorded, onError }: { onRecorded: (clip: Blob
     </Button>
   ) : (
     <Button type="button" variant="outline" onClick={() => void start()}>
-      <Mic /> Record
-    </Button>
+      <Mic />{t("Record")}</Button>
   );
 }

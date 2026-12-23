@@ -1,5 +1,6 @@
 import { createContext, Fragment, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { fr } from "./fr";
+import { frPatterns } from "./fr.patterns";
 
 export const LOCALES = [
   { code: "en", label: "English" },
@@ -25,12 +26,24 @@ function stored(): Locale | null {
 let current: Locale = stored() ?? "en";
 export const currentLocale = () => current;
 
+function fromPattern(text: string): string {
+  if (current !== "fr") return text;
+  for (const [pattern, replacement] of frPatterns) {
+    const match = pattern.exec(text);
+    if (match) return replacement.replace(/\$(\d)/g, (_, i: string) => match[Number(i)] ?? "");
+  }
+  return text;
+}
+
+/** `confirm()` in the language of the console. */
+export const ask = (text: string): boolean => window.confirm(t(text));
+
 /**
  * Translates an English sentence. The English text is the key: a sentence nobody translated shows in English, so a missing
  * entry is a gap in the catalogue and never a broken screen. `{name}` placeholders are filled from `vars`.
  */
 export function t(text: string, vars?: Record<string, string | number>): string {
-  const found = CATALOGS[current][text] ?? text;
+  const found = CATALOGS[current][text] ?? fromPattern(text);
   return vars ? found.replace(/\{(\w+)\}/g, (whole, key: string) => (key in vars ? String(vars[key]) : whole)) : found;
 }
 

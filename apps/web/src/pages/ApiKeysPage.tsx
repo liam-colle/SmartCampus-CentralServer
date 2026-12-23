@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api } from "@/lib/api";
 import { timeAgo, type Page } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
+import { t , ask } from "@/i18n";
 
 interface ApiKey {
   id: string;
@@ -54,7 +55,7 @@ export function ApiKeysPage() {
   const [error, setError] = useState<string | null>(null);
 
   async function revoke(k: ApiKey) {
-    if (!confirm(`Revoke “${k.name}”? Applications using it stop working immediately. This cannot be undone.`)) return;
+    if (!ask(`Revoke “${k.name}”? Applications using it stop working immediately. This cannot be undone.`)) return;
     setError(null);
     try {
       await api(`/api-keys/${k.id}`, { method: "DELETE" });
@@ -67,12 +68,11 @@ export function ApiKeysPage() {
   return (
     <div>
       <PageHeader
-        title="API keys"
-        description="Let other applications use the Smart Campus API, each with only what it needs. A key is shown once, when it is created."
+        title={t("API keys")}
+        description={t("Let other applications use the Smart Campus API, each with only what it needs. A key is shown once, when it is created.")}
         actions={
           <Button onClick={() => setCreating(true)} disabled={!scopes.data}>
-            <Plus /> New key
-          </Button>
+            <Plus />{t("New key")}</Button>
         }
       />
       <ErrorText>{keys.error ?? scopes.error ?? error}</ErrorText>
@@ -115,11 +115,11 @@ export function ApiKeysPage() {
               </TableCell>
               <TableCell>
                 <div className="flex justify-end gap-1">
-                  <Button variant="ghost" size="icon" aria-label={`Usage of ${k.name}`} title="Usage" onClick={() => setUsageOf(k)}>
+                  <Button variant="ghost" size="icon" aria-label={`Usage of ${k.name}`} title={t("Usage")} onClick={() => setUsageOf(k)}>
                     <ScrollText />
                   </Button>
                   {k.state === "active" && (
-                    <Button variant="ghost" size="icon" aria-label={`Revoke ${k.name}`} title="Revoke" onClick={() => void revoke(k)}>
+                    <Button variant="ghost" size="icon" aria-label={`Revoke ${k.name}`} title={t("Revoke")} onClick={() => void revoke(k)}>
                       <Trash2 />
                     </Button>
                   )}
@@ -130,8 +130,7 @@ export function ApiKeysPage() {
           {!keys.loading && keys.data?.items.length === 0 && (
             <TableRow>
               <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
-                <KeyRound className="mx-auto mb-2 size-6" /> No API key yet.
-              </TableCell>
+                <KeyRound className="mx-auto mb-2 size-6" />{t("No API key yet.")}</TableCell>
             </TableRow>
           )}
         </TableBody>
@@ -202,10 +201,10 @@ function CreateDialog({ scopes, defaultDays, onClose, onCreated }: { scopes: Sco
         </DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-5">
           <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
-            <Field label="Name" htmlFor="k-name" hint="What it is used by, so you recognise it later.">
-              <Input id="k-name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="Timetable website" />
+            <Field label={t("Name")} htmlFor="k-name" hint="What it is used by, so you recognise it later.">
+              <Input id="k-name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Timetable website")} />
             </Field>
-            <Field label="Expires after" htmlFor="k-days">
+            <Field label={t("Expires after")} htmlFor="k-days">
               <Select id="k-days" value={days} onChange={(e) => setDays(Number(e.target.value))}>
                 {LIFETIMES.map((l) => (
                   <option key={l.days} value={l.days}>
@@ -240,14 +239,12 @@ function CreateDialog({ scopes, defaultDays, onClose, onCreated }: { scopes: Sco
             ))}
           </div>
 
-          <Field label="Authenticator code" htmlFor="k-code" hint="Creating a key needs a fresh code from your authenticator app.">
+          <Field label={t("Authenticator code")} htmlFor="k-code" hint="Creating a key needs a fresh code from your authenticator app.">
             <Input id="k-code" required inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={(e) => setCode(e.target.value)} className="max-w-40 font-mono tracking-widest" />
           </Field>
           <ErrorText>{error}</ErrorText>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{t("Cancel")}</Button>
             <Button type="submit" disabled={busy || chosen.size === 0 || !name.trim() || code.replace(/\s/g, "").length !== 6}>
               {busy ? "Creating…" : "Create key"}
             </Button>
@@ -274,16 +271,12 @@ function KeyShown({ name, key: token, onClose }: { name: string; key: string; on
           <Button variant="outline" onClick={() => void navigator.clipboard.writeText(token).then(() => setCopied(true))}>
             {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy"}
           </Button>
-          <span className="text-xs text-muted-foreground">Send it as <code className="font-mono">Authorization: Bearer …</code></span>
+          <span className="text-xs text-muted-foreground">{t("Send it as")}<code className="font-mono">{t("Authorization: Bearer …")}</code></span>
         </div>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
-          I have copied the key somewhere safe
-        </label>
+          <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={saved} onChange={(e) => setSaved(e.target.checked)} />{t("I have copied the key somewhere safe")}</label>
         <DialogFooter>
-          <Button disabled={!saved} onClick={onClose}>
-            Done
-          </Button>
+          <Button disabled={!saved} onClick={onClose}>{t("Done")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -300,7 +293,7 @@ function UsageDialog({ apiKey, onClose }: { apiKey: ApiKey; onClose: () => void 
           <DialogDescription>The latest calls, refused ones included. Lines are kept for 90 days.</DialogDescription>
         </DialogHeader>
         <ErrorText>{usage.error}</ErrorText>
-        {usage.data?.items.length === 0 && <p className="text-sm text-muted-foreground">Not used yet.</p>}
+        {usage.data?.items.length === 0 && <p className="text-sm text-muted-foreground">{t("Not used yet.")}</p>}
         <ul className="max-h-96 divide-y overflow-y-auto text-sm">
           {usage.data?.items.map((u, i) => (
             <li key={i} className="flex items-center gap-3 py-2">
@@ -312,9 +305,7 @@ function UsageDialog({ apiKey, onClose }: { apiKey: ApiKey; onClose: () => void 
           ))}
         </ul>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
-            Close
-          </Button>
+          <Button variant="ghost" onClick={onClose}>{t("Close")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
