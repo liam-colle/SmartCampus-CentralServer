@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api } from "@/lib/api";
 import { playChime, type ChimeCatalogue, type ChimeLevel, type ChimeMapping } from "@/lib/chimes";
 import { useFetch } from "@/lib/useFetch";
+import { t } from "@/i18n";
 
 const LEVELS: { level: ChimeLevel; label: string; hint: string }[] = [
   { level: "info", label: "Information", hint: "Skipped during quiet hours." },
@@ -44,7 +45,7 @@ export function ChimesPage() {
 
   return (
     <div>
-      <PageHeader title="Chimes" description="The sound that goes before an announcement, chosen by how serious it is. Every chime is composed for this campus." />
+      <PageHeader title={t("Chimes")} description={t("The sound that goes before an announcement, chosen by how serious it is. Every chime is composed for this campus.")} />
       <ErrorText>{stored.error ?? catalogue.error}</ErrorText>
       {mapping && (
         <form onSubmit={save} className="flex flex-col gap-4">
@@ -69,7 +70,7 @@ export function ChimesPage() {
                     </TableCell>
                     <TableCell>
                       <Select aria-label={`Chime for ${label}`} value={chime} onChange={(e) => change(level, { chime: e.target.value })}>
-                        {level === "emergency" ? <option value="by-kind">By kind of alert</option> : <option value="none">None</option>}
+                        {level === "emergency" ? <option value="by-kind">{t("By kind of alert")}</option> : <option value="none">{t("None")}</option>}
                         <ChimeOptions catalogue={catalogue.data} />
                       </Select>
                     </TableCell>
@@ -90,8 +91,7 @@ export function ChimesPage() {
                     </TableCell>
                     <TableCell>
                       <Button type="button" variant="outline" size="sm" disabled={!playable} onClick={() => void playChime(chime, volume)} aria-label={`Listen to the ${label} chime`}>
-                        <Play /> Listen
-                      </Button>
+                        <Play />{t("Listen")}</Button>
                     </TableCell>
                   </TableRow>
                 );
@@ -101,7 +101,7 @@ export function ChimesPage() {
           <ErrorText>{error}</ErrorText>
           {notice && <p role="status" className="text-sm text-primary">{notice}</p>}
           <div>
-            <Button type="submit">Save</Button>
+            <Button type="submit">{t("Save")}</Button>
           </div>
         </form>
       )}

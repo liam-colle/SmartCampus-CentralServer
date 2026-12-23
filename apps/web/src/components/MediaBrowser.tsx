@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { assetUrl, formatBytes, type Asset, type AssetUse } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
 
 const ACCEPT = "image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm";
 
@@ -84,10 +85,10 @@ export function MediaBrowser({ mode, accept, selectedId, onPick }: Props) {
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-48 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input aria-label="Search files" placeholder="Search files" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-9" />
+          <Input aria-label={t("Search files")} placeholder={t("Search files")} value={query} onChange={(e) => setQuery(e.target.value)} className="pl-9" />
         </div>
         {!accept && (
-          <div role="group" aria-label="Type" className="flex rounded-lg border border-input p-0.5">
+          <div role="group" aria-label={t("Type")} className="flex rounded-lg border border-input p-0.5">
             {(["all", "image", "video"] as const).map((k) => (
               <button
                 key={k}
@@ -104,14 +105,14 @@ export function MediaBrowser({ mode, accept, selectedId, onPick }: Props) {
         <Button type="button" disabled={busy} onClick={() => upload.current?.click()}>
           <Upload /> {busy ? "Uploading…" : folder ? `Upload to ${folder}` : "Upload"}
         </Button>
-        <input ref={upload} type="file" multiple accept={ACCEPT} className="sr-only" aria-label="Files to upload" onChange={(e) => void onFiles(e.target.files)} />
+        <input ref={upload} type="file" multiple accept={ACCEPT} className="sr-only" aria-label={t("Files to upload")} onChange={(e) => void onFiles(e.target.files)} />
       </div>
       <ErrorText>{error ?? list.error}</ErrorText>
 
       <div className="grid gap-4 md:grid-cols-[12rem_1fr]">
-        <nav aria-label="Folders" className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
-          <FolderButton active={folder === null} onClick={() => setFolder(null)} label="All files" count={items.length} />
-          <FolderButton active={folder === ""} onClick={() => setFolder("")} label="No folder" count={items.filter((a) => !a.folder).length} />
+        <nav aria-label={t("Folders")} className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
+          <FolderButton active={folder === null} onClick={() => setFolder(null)} label={t("All files")} count={items.length} />
+          <FolderButton active={folder === ""} onClick={() => setFolder("")} label={t("No folder")} count={items.filter((a) => !a.folder).length} />
           {folders.map((f) => (
             <FolderButton key={f} active={folder === f} onClick={() => setFolder(f)} label={f} count={items.filter((a) => a.folder === f).length} />
           ))}
@@ -119,7 +120,7 @@ export function MediaBrowser({ mode, accept, selectedId, onPick }: Props) {
 
         <div>
           {list.loading && items.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
           ) : shown.length === 0 ? (
             <div className="grid place-items-center gap-2 rounded-xl border border-dashed py-12 text-center text-sm text-muted-foreground">
               <ImageIcon className="size-6" aria-hidden />
@@ -141,7 +142,7 @@ export function MediaBrowser({ mode, accept, selectedId, onPick }: Props) {
                     >
                       <MediaThumb asset={a} />
                       {a.kind === "video" && <Film className="absolute top-2 left-2 size-4 rounded bg-black/60 p-0.5 text-white" aria-hidden />}
-                      {selected && <Check className="absolute top-2 right-2 size-5 rounded-full bg-primary p-1 text-primary-foreground" aria-label="Selected" />}
+                      {selected && <Check className="absolute top-2 right-2 size-5 rounded-full bg-primary p-1 text-primary-foreground" aria-label={t("Selected")} />}
                     </button>
                     <div className="flex items-center gap-2 px-3 py-2">
                       <div className="min-w-0 flex-1">
@@ -262,10 +263,10 @@ function EditDialog({ asset, folders, onClose, onChanged }: { asset: Asset; fold
             void run(async () => api<Asset>(`/assets/${asset.id}`, { method: "PATCH", body: { name: name.trim(), folder: folder.trim() } }));
           }}
         >
-          <Field label="Name" htmlFor="asset-name">
+          <Field label={t("Name")} htmlFor="asset-name">
             <Input id="asset-name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field label="Folder" htmlFor="asset-folder" hint="Leave empty for no folder. Type a new name to create one.">
+          <Field label={t("Folder")} htmlFor="asset-folder" hint="Leave empty for no folder. Type a new name to create one.">
             <Input id="asset-folder" list="asset-folders" maxLength={40} value={folder} onChange={(e) => setFolder(e.target.value)} />
             <datalist id="asset-folders">
               {folders.map((f) => (
@@ -275,29 +276,27 @@ function EditDialog({ asset, folders, onClose, onChanged }: { asset: Asset; fold
           </Field>
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
             <Button type="submit" disabled={busy || !dirty}>
-              <FolderInput /> Save
-            </Button>
+              <FolderInput />{t("Save")}</Button>
             <Button type="button" variant="outline" disabled={busy} onClick={() => replace.current?.click()}>
-              <RefreshCw /> Replace the file
-            </Button>
+              <RefreshCw />{t("Replace the file")}</Button>
             <input
               ref={replace}
               type="file"
               accept={asset.kind === "video" ? "video/mp4,video/webm" : "image/png,image/jpeg,image/webp,image/gif"}
               className="sr-only"
-              aria-label="New version of the file"
+              aria-label={t("New version of the file")}
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) void run(() => api<Asset>(`/assets/${asset.id}/file`, { method: "PUT", file }));
                 e.target.value = "";
               }}
             />
-            {saved && <span role="status" className="text-sm text-primary">Saved.</span>}
+            {saved && <span role="status" className="text-sm text-primary">{t("Saved.")}</span>}
           </div>
         </form>
-        <p className="text-xs text-muted-foreground">Replacing keeps the same place on every screen that shows this file: they pick up the new version by themselves.</p>
+        <p className="text-xs text-muted-foreground">{t("Replacing keeps the same place on every screen that shows this file: they pick up the new version by themselves.")}</p>
         <div>
-          <h3 className="mb-1 text-sm font-medium">Used by</h3>
+          <h3 className="mb-1 text-sm font-medium">{t("Used by")}</h3>
           {usage.data?.items.length ? (
             <ul className="text-sm text-muted-foreground">
               {usage.data.items.map((u) => (
@@ -307,14 +306,12 @@ function EditDialog({ asset, folders, onClose, onChanged }: { asset: Asset; fold
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">Not used yet.</p>
+            <p className="text-sm text-muted-foreground">{t("Not used yet.")}</p>
           )}
         </div>
         <ErrorText>{error}</ErrorText>
         <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Close
-          </Button>
+          <Button type="button" variant="ghost" onClick={onClose}>{t("Close")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -353,9 +350,7 @@ function DeleteDialog({ asset, onClose, onDeleted }: { asset: Asset; onClose: ()
         )}
         <ErrorText>{error}</ErrorText>
         <DialogFooter>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <Button type="button" variant="ghost" onClick={onClose}>{t("Cancel")}</Button>
           <Button type="button" variant="destructive" disabled={busy || inUse || usage.loading} onClick={() => void remove()}>
             {busy ? "Deleting…" : "Delete"}
           </Button>

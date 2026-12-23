@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { PlugZap, WifiOff, X } from "lucide-react";
 import { useDeviceStatus } from "@/lib/DeviceStatus";
 import { cn } from "@/lib/utils";
+import { t } from "@/i18n";
 
 /** Console toasts: a device dropped off the network, or a new device is asking to connect. */
 export function Notifications() {
@@ -32,7 +33,7 @@ export function Notifications() {
               </Link>
             </div>
             <button
-              aria-label="Dismiss"
+              aria-label={t("Dismiss")}
               className="rounded-sm opacity-70 hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
               onClick={() => dismiss(n.key)}
             >

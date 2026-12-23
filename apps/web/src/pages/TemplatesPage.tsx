@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api } from "@/lib/api";
 import { ANNOUNCE_PRIORITIES, PRIORITY_LABEL, languageName, type AnnouncePriority, type AnnouncementTemplate, type VoiceCatalogue } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
+import { t , ask } from "@/i18n";
 
 /** The library of reusable announcements. Using one copies it into the announcement, schedule or voice form. */
 export function TemplatesPage() {
@@ -20,7 +21,7 @@ export function TemplatesPage() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   async function remove(t: AnnouncementTemplate) {
-    if (!confirm(`Delete the template "${t.name}"? Schedules already made from it keep their own copy.`)) return;
+    if (!ask(`Delete the template "${t.name}"? Schedules already made from it keep their own copy.`)) return;
     setActionError(null);
     try {
       await api(`/announcement-templates/${t.id}`, { method: "DELETE" });
@@ -33,12 +34,11 @@ export function TemplatesPage() {
   return (
     <div>
       <PageHeader
-        title="Templates"
-        description="Announcements you send often. Pick one when writing an announcement, a voice message or a schedule."
+        title={t("Templates")}
+        description={t("Announcements you send often. Pick one when writing an announcement, a voice message or a schedule.")}
         actions={
           <Button onClick={() => setEditing("new")}>
-            <Plus /> New template
-          </Button>
+            <Plus />{t("New template")}</Button>
         }
       />
       <ErrorText>{list.error ?? actionError}</ErrorText>
@@ -76,8 +76,7 @@ export function TemplatesPage() {
           {!list.loading && list.data?.items.length === 0 && (
             <TableRow>
               <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
-                <FileText className="mx-auto mb-2 size-6" /> No template yet.
-              </TableCell>
+                <FileText className="mx-auto mb-2 size-6" />{t("No template yet.")}</TableCell>
             </TableRow>
           )}
         </TableBody>
@@ -132,22 +131,22 @@ function TemplateDialog({ template, onClose, onSaved }: { template: Announcement
         </DialogHeader>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Name" htmlFor="t-name">
+            <Field label={t("Name")} htmlFor="t-name">
               <Input id="t-name" required maxLength={80} value={form.name} onChange={(e) => set("name", e.target.value)} />
             </Field>
-            <Field label="Type" htmlFor="t-kind">
+            <Field label={t("Type")} htmlFor="t-kind">
               <Select id="t-kind" value={form.kind} onChange={(e) => set("kind", e.target.value as "text" | "voice")}>
-                <option value="text">Shown on screens</option>
-                <option value="voice">Read by a voice</option>
+                <option value="text">{t("Shown on screens")}</option>
+                <option value="voice">{t("Read by a voice")}</option>
               </Select>
             </Field>
           </div>
           {!voice && (
-            <Field label="Title (optional)" htmlFor="t-title">
+            <Field label={t("Title (optional)")} htmlFor="t-title">
               <Input id="t-title" maxLength={200} value={form.title} onChange={(e) => set("title", e.target.value)} />
             </Field>
           )}
-          <Field label="Message" htmlFor="t-text" hint={voice ? "At most 1000 characters, read aloud as written." : undefined}>
+          <Field label={t("Message")} htmlFor="t-text" hint={voice ? "At most 1000 characters, read aloud as written." : undefined}>
             <textarea
               id="t-text"
               required
@@ -160,9 +159,9 @@ function TemplateDialog({ template, onClose, onSaved }: { template: Announcement
           </Field>
           {voice ? (
             voices.data?.enabled && (
-              <Field label="Voice" htmlFor="t-voice">
+              <Field label={t("Voice")} htmlFor="t-voice">
                 <Select id="t-voice" value={form.voice} onChange={(e) => set("voice", e.target.value)}>
-                  <option value="">First available voice</option>
+                  <option value="">{t("First available voice")}</option>
                   {voices.data.voices.map((v) => (
                     <option key={v.id} value={v.id}>
                       {v.label} ({languageName(v.language)})
@@ -172,7 +171,7 @@ function TemplateDialog({ template, onClose, onSaved }: { template: Announcement
               </Field>
             )
           ) : (
-            <Field label="Priority" htmlFor="t-priority">
+            <Field label={t("Priority")} htmlFor="t-priority">
               <Select id="t-priority" value={form.priority} onChange={(e) => set("priority", e.target.value as AnnouncePriority)}>
                 {ANNOUNCE_PRIORITIES.map((p) => (
                   <option key={p} value={p}>
@@ -184,9 +183,7 @@ function TemplateDialog({ template, onClose, onSaved }: { template: Announcement
           )}
           <ErrorText>{error}</ErrorText>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{t("Cancel")}</Button>
             <Button type="submit" disabled={busy}>
               {busy ? "Saving…" : "Save"}
             </Button>

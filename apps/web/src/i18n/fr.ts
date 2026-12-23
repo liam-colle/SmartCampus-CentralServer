@@ -1,5 +1,10 @@
 /** French catalogue: the English sentence is the key. A sentence missing here shows in English. */
+import { frMore } from "./fr.more";
+import { frPages } from "./fr.pages";
+
 export const fr: Record<string, string> = {
+  ...frPages,
+  ...frMore,
   // Shell
   Language: "Langue",
   Sections: "Rubriques",

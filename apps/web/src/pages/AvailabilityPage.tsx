@@ -23,6 +23,7 @@ import {
   type StaffAvailability,
 } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
+import { t } from "@/i18n";
 
 /** A coloured dot and the word: colour alone would not tell anything to someone who cannot see it. */
 export function AvailabilityBadge({ value }: { value: Availability }) {
@@ -54,7 +55,7 @@ export function AvailabilityPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Availability" description="Let colleagues and visitors know whether you can be reached. It shows live on the Faculty screens." />
+      <PageHeader title={t("Availability")} description={t("Let colleagues and visitors know whether you can be reached. It shows live on the Faculty screens.")} />
 
       <Card>
         <CardHeader>
@@ -79,9 +80,9 @@ export function AvailabilityPage() {
 
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold">Staff</h2>
-          <Select aria-label="Filter by service" value={service} onChange={(e) => setService(e.target.value as "" | Service)} className="w-52">
-            <option value="">Every service</option>
+          <h2 className="text-base font-semibold">{t("Staff")}</h2>
+          <Select aria-label={t("Filter by service")} value={service} onChange={(e) => setService(e.target.value as "" | Service)} className="w-52">
+            <option value="">{t("Every service")}</option>
             {SERVICES.map((s) => (
               <option key={s} value={s}>
                 {SERVICE_LABEL[s]}
@@ -120,9 +121,7 @@ export function AvailabilityPage() {
                 </TableCell>
                 {manager && (
                   <TableCell>
-                    <Button variant="ghost" size="sm" onClick={() => setEditing(p)}>
-                      Set
-                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => setEditing(p)}>{t("Set")}</Button>
                   </TableCell>
                 )}
               </TableRow>
@@ -130,8 +129,7 @@ export function AvailabilityPage() {
             {!list.loading && list.data?.items.length === 0 && (
               <TableRow>
                 <TableCell colSpan={manager ? 5 : 4} className="py-10 text-center text-muted-foreground">
-                  <UserCheck className="mx-auto mb-2 size-6" /> Nobody is listed yet. Assign a service to people in the staff directory.
-                </TableCell>
+                  <UserCheck className="mx-auto mb-2 size-6" />{t("Nobody is listed yet. Assign a service to people in the staff directory.")}</TableCell>
               </TableRow>
             )}
           </TableBody>
@@ -186,7 +184,7 @@ function AvailabilityForm({ endpoint, initial, onSaved }: { endpoint: string; in
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
-      <div role="radiogroup" aria-label="Status" className="flex flex-wrap gap-2">
+      <div role="radiogroup" aria-label={t("Status")} className="flex flex-wrap gap-2">
         {AVAILABILITIES.map((a) => (
           <button
             key={a}
@@ -204,16 +202,16 @@ function AvailabilityForm({ endpoint, initial, onSaved }: { endpoint: string; in
       </div>
       {!available && (
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Note (optional)" htmlFor="av-note" hint="Shown next to your name, for example “Back after lunch”.">
+          <Field label={t("Note (optional)")} htmlFor="av-note" hint="Shown next to your name, for example “Back after lunch”.">
             <Input id="av-note" maxLength={60} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
-          <Field label="Until (optional)" htmlFor="av-until" hint="Empty: stays until you change it.">
+          <Field label={t("Until (optional)")} htmlFor="av-until" hint="Empty: stays until you change it.">
             <Input id="av-until" type="datetime-local" value={until} onChange={(e) => setUntil(e.target.value)} />
           </Field>
         </div>
       )}
       <ErrorText>{error}</ErrorText>
-      {saved && <p role="status" className="text-sm text-primary">Saved.</p>}
+      {saved && <p role="status" className="text-sm text-primary">{t("Saved.")}</p>}
       <div>
         <Button type="submit" disabled={busy}>
           {busy ? "Saving…" : "Save"}

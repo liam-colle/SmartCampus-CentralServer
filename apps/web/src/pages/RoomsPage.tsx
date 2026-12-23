@@ -13,6 +13,7 @@ import { api } from "@/lib/api";
 import { useOptionalDeviceStatus } from "@/lib/DeviceStatus";
 import { floorLabel, ROOM_TYPES, ROOM_TYPE_LABEL, timeAgo, type Building, type Page, type Room, type RoomStatusDef, type RoomType, type StatusChange } from "@/lib/types";
 import { useDebounced, useFetch, useOnChange } from "@/lib/useFetch";
+import { t , ask } from "@/i18n";
 
 const PAGE_SIZE = 25;
 
@@ -55,7 +56,7 @@ export function RoomsPage() {
   }
 
   async function remove(r: Room) {
-    if (!confirm(`Delete room ${r.building.code}/${r.code}?`)) return;
+    if (!ask(`Delete room ${r.building.code}/${r.code}?`)) return;
     setActionError(null);
     try {
       await api(`/rooms/${r.id}`, { method: "DELETE" });
@@ -83,13 +84,12 @@ export function RoomsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Rooms"
-        description="Search by building, floor or type. The status is what the door screen of the room shows."
+        title={t("Rooms")}
+        description={t("Search by building, floor or type. The status is what the door screen of the room shows.")}
         actions={
           editable && (
             <Button onClick={() => setEditing("new")}>
-              <Plus /> Add room
-            </Button>
+              <Plus />{t("Add room")}</Button>
           )
         }
       />
@@ -97,26 +97,26 @@ export function RoomsPage() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input aria-label="Search rooms" placeholder="Search code or name…" className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input aria-label={t("Search rooms")} placeholder={t("Search code or name…")} className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <Select aria-label="Building" value={building} onChange={(e) => pickBuilding(e.target.value)}>
-          <option value="">All buildings</option>
+        <Select aria-label={t("Building")} value={building} onChange={(e) => pickBuilding(e.target.value)}>
+          <option value="">{t("All buildings")}</option>
           {buildings.data?.items.map((b) => (
             <option key={b.id} value={b.id}>
               {b.code} – {b.name}
             </option>
           ))}
         </Select>
-        <Select aria-label="Floor" value={floor} onChange={(e) => setFloor(e.target.value)}>
-          <option value="">All floors</option>
+        <Select aria-label={t("Floor")} value={floor} onChange={(e) => setFloor(e.target.value)}>
+          <option value="">{t("All floors")}</option>
           {floors.data?.items.map((f) => (
             <option key={f} value={f}>
               {floorLabel(f)}
             </option>
           ))}
         </Select>
-        <Select aria-label="Type" value={type} onChange={(e) => setType(e.target.value)}>
-          <option value="">All types</option>
+        <Select aria-label={t("Type")} value={type} onChange={(e) => setType(e.target.value)}>
+          <option value="">{t("All types")}</option>
           {ROOM_TYPES.map((t) => (
             <option key={t} value={t}>
               {ROOM_TYPE_LABEL[t]}
@@ -135,7 +135,7 @@ export function RoomsPage() {
             <TableHead>Name</TableHead>
             <TableHead>Floor</TableHead>
             <TableHead>Type</TableHead>
-            <TableHead className="text-right">Capacity</TableHead>
+            <TableHead className="text-right">{t("Capacity")}</TableHead>
             <TableHead>Status</TableHead>
             {editable && <TableHead className="w-24" />}
           </TableRow>
@@ -181,9 +181,7 @@ export function RoomsPage() {
           ))}
           {!rooms.loading && rooms.data?.items.length === 0 && (
             <TableRow>
-              <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
-                No rooms match.
-              </TableCell>
+              <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">{t("No rooms match.")}</TableCell>
             </TableRow>
           )}
         </TableBody>
@@ -192,13 +190,9 @@ export function RoomsPage() {
       <div className="flex items-center justify-between text-sm text-muted-foreground">
         <span>{total} room{total === 1 ? "" : "s"}</span>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-            Previous
-          </Button>
+          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t("Previous")}</Button>
           <span className="font-mono">{page} / {pages}</span>
-          <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>
-            Next
-          </Button>
+          <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>{t("Next")}</Button>
         </div>
       </div>
 
@@ -276,10 +270,10 @@ function RoomDialog({
           <DialogTitle>{room ? "Edit room" : "New room"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          <Field label="Building" htmlFor="r-building">
+          <Field label={t("Building")} htmlFor="r-building">
             <Select id="r-building" required value={form.building} onChange={set("building")}>
               <option value="" disabled>
-                Choose a building…
+                {t("Choose a building…")}
               </option>
               {buildings.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -289,18 +283,18 @@ function RoomDialog({
             </Select>
           </Field>
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Room number" htmlFor="r-code">
+            <Field label={t("Room number")} htmlFor="r-code">
               <Input id="r-code" required maxLength={30} value={form.code} onChange={set("code")} />
             </Field>
-            <Field label="Floor" htmlFor="r-floor" hint="0 = ground floor, negative = basement">
+            <Field label={t("Floor")} htmlFor="r-floor" hint="0 = ground floor, negative = basement">
               <Input id="r-floor" type="number" required min={-10} max={200} step={1} value={form.floor} onChange={set("floor")} />
             </Field>
           </div>
-          <Field label="Name" htmlFor="r-name">
+          <Field label={t("Name")} htmlFor="r-name">
             <Input id="r-name" maxLength={100} value={form.name} onChange={set("name")} />
           </Field>
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Type" htmlFor="r-type">
+            <Field label={t("Type")} htmlFor="r-type">
               <Select id="r-type" value={form.type} onChange={set("type")}>
                 {ROOM_TYPES.map((t) => (
                   <option key={t} value={t}>
@@ -309,15 +303,13 @@ function RoomDialog({
                 ))}
               </Select>
             </Field>
-            <Field label="Capacity" htmlFor="r-capacity">
+            <Field label={t("Capacity")} htmlFor="r-capacity">
               <Input id="r-capacity" type="number" min={0} step={1} value={form.capacity} onChange={set("capacity")} />
             </Field>
           </div>
           <ErrorText>{error}</ErrorText>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{t("Cancel")}</Button>
             <Button type="submit" disabled={busy}>
               {busy ? "Saving…" : "Save"}
             </Button>
@@ -339,7 +331,7 @@ function HistoryDialog({ room, onClose }: { room: Room; onClose: () => void }) {
           </DialogTitle>
         </DialogHeader>
         <ErrorText>{history.error}</ErrorText>
-        {history.data?.items.length === 0 && <p className="text-sm text-muted-foreground">No change yet.</p>}
+        {history.data?.items.length === 0 && <p className="text-sm text-muted-foreground">{t("No change yet.")}</p>}
         <ol className="flex max-h-80 flex-col divide-y overflow-y-auto">
           {history.data?.items.map((c) => (
             <li key={c.id} className="flex items-center justify-between gap-3 py-2 text-sm">

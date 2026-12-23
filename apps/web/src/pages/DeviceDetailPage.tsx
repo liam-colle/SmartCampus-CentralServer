@@ -33,6 +33,7 @@ import {
 } from "@/lib/types";
 import { useFetch, useOnChange } from "@/lib/useFetch";
 import { useRoomOptions } from "./DevicesPage";
+import { t , ask } from "@/i18n";
 
 const json = (v: unknown) => (v === undefined ? "–" : typeof v === "string" ? v : JSON.stringify(v, null, 2));
 
@@ -65,7 +66,7 @@ export function DeviceDetailPage() {
       <div className="flex flex-col gap-4">
         <BackLink />
         <ErrorText>{device.error}</ErrorText>
-        {!device.error && <p className="text-muted-foreground">Loading…</p>}
+        {!device.error && <p className="text-muted-foreground">{t("Loading…")}</p>}
       </div>
     );
   }
@@ -80,7 +81,7 @@ export function DeviceDetailPage() {
 
   async function revoke() {
     if (!d) return;
-    if (!confirm(`Revoke ${d.name || d.id}? It is disconnected immediately and can only come back by enrolling again with a new key.`)) return;
+    if (!ask(`Revoke ${d.name || d.id}? It is disconnected immediately and can only come back by enrolling again with a new key.`)) return;
     setActionError(null);
     try {
       await api(`/devices/${d.id}/revoke`, { method: "POST" });
@@ -107,17 +108,15 @@ export function DeviceDetailPage() {
         {!revoked && (
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setEditing(true)}>
-              <Pencil /> Edit
-            </Button>
+              <Pencil />{t("Edit")}</Button>
             <Button variant="destructive" onClick={() => void revoke()}>
-              <Ban /> Revoke
-            </Button>
+              <Ban />{t("Revoke")}</Button>
           </div>
         )}
       </div>
       <ErrorText>{actionError}</ErrorText>
 
-      <div role="tablist" aria-label="Device sections" className="flex gap-1 border-b">
+      <div role="tablist" aria-label={t("Device sections")} className="flex gap-1 border-b">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -146,13 +145,13 @@ export function DeviceDetailPage() {
               </CardHeader>
               <CardContent>
                 <dl className="grid grid-cols-[7rem_1fr] gap-y-2 text-sm">
-                  <dt className="text-muted-foreground">Device id</dt>
+                  <dt className="text-muted-foreground">{t("Device id")}</dt>
                   <dd className="font-mono break-all">{d.id}</dd>
-                  <dt className="text-muted-foreground">Fingerprint</dt>
+                  <dt className="text-muted-foreground">{t("Fingerprint")}</dt>
                   <dd className="font-mono text-xs break-words">{formatFingerprint(d.fingerprint)}</dd>
-                  <dt className="text-muted-foreground">Groups</dt>
+                  <dt className="text-muted-foreground">{t("Groups")}</dt>
                   <dd>{d.groups.length ? d.groups.join(", ") : "–"}</dd>
-                  <dt className="text-muted-foreground">Enrolled</dt>
+                  <dt className="text-muted-foreground">{t("Enrolled")}</dt>
                   <dd>{new Date(d.createdAt).toLocaleString()}</dd>
                 </dl>
               </CardContent>
@@ -161,21 +160,21 @@ export function DeviceDetailPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-3">
-                  State {!revoked && (drift.length === 0 ? <Badge variant="muted">In sync</Badge> : <Badge variant="destructive">{drift.length} not applied</Badge>)}
+                  State {!revoked && (drift.length === 0 ? <Badge variant="muted">{t("In sync")}</Badge> : <Badge variant="destructive">{drift.length} not applied</Badge>)}
                 </CardTitle>
                 <CardDescription>What the console asked for, and what the device last reported.</CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <StateBlock title="Desired" value={d.desired} />
-                  <StateBlock title="Reported" value={d.reported} />
+                  <StateBlock title={t("Desired")} value={d.desired} />
+                  <StateBlock title={t("Reported")} value={d.reported} />
                 </div>
                 {drift.map((x) => (
                   <p key={x.key} className="text-sm text-destructive">
                     {x.key}: wants {json(x.desired)}, device shows {json(x.reported)}
                   </p>
                 ))}
-                {Object.keys(d.telemetry).length > 0 && <StateBlock title="Telemetry" value={d.telemetry} />}
+                {Object.keys(d.telemetry).length > 0 && <StateBlock title={t("Telemetry")} value={d.telemetry} />}
               </CardContent>
             </Card>
           </div>
@@ -224,8 +223,7 @@ export function DeviceDetailPage() {
 
 const BackLink = () => (
   <Link to="/devices" className="inline-flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-    <ArrowLeft className="size-4" /> All devices
-  </Link>
+    <ArrowLeft className="size-4" />{t("All devices")}</Link>
 );
 
 function StateBlock({ title, value }: { title: string; value: Record<string, unknown> }) {
@@ -283,7 +281,7 @@ const displayConfigOf = (d: Device): DisplayConfig => ({ ...DEFAULT_DISPLAY_CONF
 function CommandHistory({ commands }: { commands: DeviceCommand[] | undefined }) {
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-base font-semibold">Command history</h2>
+      <h2 className="text-base font-semibold">{t("Command history")}</h2>
       <Table>
         <TableHeader>
           <TableRow>
@@ -308,9 +306,7 @@ function CommandHistory({ commands }: { commands: DeviceCommand[] | undefined })
           ))}
           {commands?.length === 0 && (
             <TableRow>
-              <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
-                No commands yet.
-              </TableCell>
+              <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">{t("No commands yet.")}</TableCell>
             </TableRow>
           )}
         </TableBody>
@@ -384,7 +380,7 @@ function CommandForm({ device, online, onSent }: { device: Device; online: boole
       <CardContent>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Command" htmlFor="c-kind">
+            <Field label={t("Command")} htmlFor="c-kind">
               <Select id="c-kind" value={kind} onChange={(e) => pick(e.target.value as (typeof RAW_COMMANDS)[number])}>
                 {RAW_COMMANDS.map((c) => (
                   <option key={c} value={c}>
@@ -393,7 +389,7 @@ function CommandForm({ device, online, onSent }: { device: Device; online: boole
                 ))}
               </Select>
             </Field>
-            <Field label="Expires after" htmlFor="c-ttl" hint="Undelivered commands are dropped after this.">
+            <Field label={t("Expires after")} htmlFor="c-ttl" hint="Undelivered commands are dropped after this.">
               <Select id="c-ttl" value={ttl} onChange={(e) => setTtl(Number(e.target.value))}>
                 {TTLS.map((t) => (
                   <option key={t.value} value={t.value}>
@@ -403,7 +399,7 @@ function CommandForm({ device, online, onSent }: { device: Device; online: boole
               </Select>
             </Field>
           </div>
-          <Field label="Payload (JSON)" htmlFor="c-payload">
+          <Field label={t("Payload (JSON)")} htmlFor="c-payload">
             <textarea
               id="c-payload"
               required
@@ -463,12 +459,12 @@ function EditDialog({ device, rooms, onClose, onSaved }: { device: Device; rooms
           <DialogTitle>Edit device</DialogTitle>
         </DialogHeader>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          <Field label="Name" htmlFor="d-name">
+          <Field label={t("Name")} htmlFor="d-name">
             <Input id="d-name" required maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </Field>
-          <Field label="Location" htmlFor="d-room" hint="Building, floor and room of the screen. It shows that room's status.">
+          <Field label={t("Location")} htmlFor="d-room" hint="Building, floor and room of the screen. It shows that room's status.">
             <Select id="d-room" value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })}>
-              <option value="">Not placed in a room</option>
+              <option value="">{t("Not placed in a room")}</option>
               {rooms.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.building.code} · {floorLabel(r.floor)} · {r.code}
@@ -476,14 +472,12 @@ function EditDialog({ device, rooms, onClose, onSaved }: { device: Device; rooms
               ))}
             </Select>
           </Field>
-          <Field label="Groups" htmlFor="d-groups" hint="Comma separated.">
+          <Field label={t("Groups")} htmlFor="d-groups" hint="Comma separated.">
             <Input id="d-groups" value={form.groups} onChange={(e) => setForm({ ...form, groups: e.target.value })} />
           </Field>
           <ErrorText>{error}</ErrorText>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{t("Cancel")}</Button>
             <Button type="submit" disabled={busy}>
               {busy ? "Saving…" : "Save"}
             </Button>

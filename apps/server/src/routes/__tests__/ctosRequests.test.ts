@@ -23,12 +23,12 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(() => h.stop());
 
-async function door(): Promise<{ dev: TestDevice; deviceId: string }> {
+async function door(): Promise<{ dev: TestDevice; deviceId: string; desired: Record<string, unknown> }> {
   const { identity, deviceId } = await h.enrollDevice({ type: "door" });
   const dev = h.connectDevice(deviceId, identity);
   await dev.ready;
-  await dev.next("session.ready");
-  return { dev, deviceId };
+  const ready = await dev.next("session.ready");
+  return { dev, deviceId, desired: ready.payload.desired as Record<string, unknown> };
 }
 
 describe("requests to ctOS from a door unit", () => {
@@ -80,6 +80,13 @@ describe("requests to ctOS from a door unit", () => {
     const { dev } = await door();
     dev.send("ctos.request", { kind: "directions", destination: "nowhere" });
     expect((await dev.next("ctos.request.result")).payload.state).toBe("refused");
+    dev.close();
+  });
+
+  it("tells a door that joins after ctOS was switched on, at once", async () => {
+    const { dev, desired } = await door();
+    expect((desired.ctosHelp as { kinds: string[] } | null)?.kinds).toEqual(["directions", "ask", "help"]);
+    expect(desired.locale).toBeTypeOf("string");
     dev.close();
   });
 });

@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { DEFAULT_AUDIO_SETTINGS, type AudioSettings, type Device } from "@/lib/types";
+import { t } from "@/i18n";
 
 /** Speaker volume and quiet hours of one device. The device enforces them, also while offline. */
 export function AudioSettingsCard({ device, online }: { device: Device; online: boolean }) {
@@ -51,21 +52,19 @@ export function AudioSettingsCard({ device, online }: { device: Device; online: 
             />
           </Field>
           <fieldset className="flex flex-col gap-3">
-            <legend className="mb-1 text-sm font-medium">Quiet hours</legend>
+            <legend className="mb-1 text-sm font-medium">{t("Quiet hours")}</legend>
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 className="accent-primary"
                 checked={form.quietHours.enabled}
                 onChange={(e) => setForm({ ...form, quietHours: { ...form.quietHours, enabled: e.target.checked } })}
-              />
-              Stay silent during a time window
-            </label>
+              />{t("Stay silent during a time window")}</label>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="From" htmlFor="quiet-from">
+              <Field label={t("From")} htmlFor="quiet-from">
                 <Input id="quiet-from" type="time" disabled={!form.quietHours.enabled} value={form.quietHours.from} onChange={(e) => setForm({ ...form, quietHours: { ...form.quietHours, from: e.target.value } })} />
               </Field>
-              <Field label="To" htmlFor="quiet-to">
+              <Field label={t("To")} htmlFor="quiet-to">
                 <Input id="quiet-to" type="time" disabled={!form.quietHours.enabled} value={form.quietHours.to} onChange={(e) => setForm({ ...form, quietHours: { ...form.quietHours, to: e.target.value } })} />
               </Field>
             </div>

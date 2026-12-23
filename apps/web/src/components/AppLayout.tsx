@@ -75,9 +75,7 @@ function SectionPanel({ section, role }: { section: Section; role: string }) {
     <nav aria-label={section.label} className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col self-start border-r bg-background lg:flex">
       <div className="flex h-14 items-center border-b px-5 text-sm font-semibold">{section.label}</div>
       <div className="flex flex-col gap-0.5 p-3">
-        <NavLink to={section.to} end className={({ isActive }) => cn(panelLink, focusRing, isActive && panelActive)}>
-          Overview
-        </NavLink>
+        <NavLink to={section.to} end className={({ isActive }) => cn(panelLink, focusRing, isActive && panelActive)}>{t("Overview")}</NavLink>
         {itemsFor(section, role).map(({ to, label, icon: Icon }) => (
           <NavLink key={to} to={to} className={({ isActive }) => cn(panelLink, focusRing, isActive && panelActive)}>
             <Icon className="size-4" aria-hidden /> {label}

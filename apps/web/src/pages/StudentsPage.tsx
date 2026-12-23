@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { useDeviceStatus } from "@/lib/DeviceStatus";
 import { DEVICE_TYPE_LABEL, formatCardUid, type Device, type Page, type RegistrationSession, type StaffMember } from "@/lib/types";
 import { useDebounced, useFetch, useOnChange } from "@/lib/useFetch";
+import { t } from "@/i18n";
 
 const PAGE_SIZE = 25;
 
@@ -27,23 +28,21 @@ export function StudentsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Students"
-        description="People identified by their NFC card. They have no console login."
+        title={t("Students")}
+        description={t("People identified by their NFC card. They have no console login.")}
         actions={
           <>
             <Button variant="outline" onClick={() => setRegistering(true)}>
-              <Nfc /> Register cards
-            </Button>
+              <Nfc />{t("Register cards")}</Button>
             <Button onClick={() => setAdding(true)}>
-              <Plus /> Add student
-            </Button>
+              <Plus />{t("Add student")}</Button>
           </>
         }
       />
 
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input aria-label="Search students" placeholder="Search name…" className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <Input aria-label={t("Search students")} placeholder={t("Search name…")} className="pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
       <ErrorText>{list.error}</ErrorText>
 
@@ -65,9 +64,7 @@ export function StudentsPage() {
           ))}
           {!list.loading && list.data?.items.length === 0 && (
             <TableRow>
-              <TableCell colSpan={3} className="py-8 text-center text-muted-foreground">
-                No students yet.
-              </TableCell>
+              <TableCell colSpan={3} className="py-8 text-center text-muted-foreground">{t("No students yet.")}</TableCell>
             </TableRow>
           )}
         </TableBody>
@@ -105,18 +102,16 @@ function AddStudentDialog({ onClose, onSaved }: { onClose: () => void; onSaved: 
           <DialogTitle>New student</DialogTitle>
         </DialogHeader>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          <Field label="Name" htmlFor="st-name">
+          <Field label={t("Name")} htmlFor="st-name">
             <Input id="st-name" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field label="Card serial number" htmlFor="st-card" hint="Hex, any notation (04:A2:2B:1C).">
+          <Field label={t("Card serial number")} htmlFor="st-card" hint="Hex, any notation (04:A2:2B:1C).">
             <Input id="st-card" required className="font-mono" maxLength={40} value={cardUid} onChange={(e) => setCardUid(e.target.value)} />
           </Field>
           <ErrorText>{error}</ErrorText>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit">Save</Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{t("Cancel")}</Button>
+            <Button type="submit">{t("Save")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -174,9 +169,9 @@ function RegistrationDialog({ onClose }: { onClose: () => void }) {
         </DialogHeader>
         {!sessionId ? (
           <div className="flex flex-col gap-4">
-            <Field label="Reader" htmlFor="reg-device" hint="While it collects, the reader does not open its maintenance menu.">
+            <Field label={t("Reader")} htmlFor="reg-device" hint="While it collects, the reader does not open its maintenance menu.">
               <Select id="reg-device" value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
-                <option value="">Choose a reader…</option>
+                <option value="">{t("Choose a reader…")}</option>
                 {readers.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.name || d.id} ({DEVICE_TYPE_LABEL[d.type]})
@@ -186,12 +181,8 @@ function RegistrationDialog({ onClose }: { onClose: () => void }) {
             </Field>
             <ErrorText>{error}</ErrorText>
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={onClose}>
-                Cancel
-              </Button>
-              <Button disabled={!deviceId} onClick={() => void start()}>
-                Start collecting
-              </Button>
+              <Button type="button" variant="ghost" onClick={onClose}>{t("Cancel")}</Button>
+              <Button disabled={!deviceId} onClick={() => void start()}>{t("Start collecting")}</Button>
             </DialogFooter>
           </div>
         ) : (
@@ -208,7 +199,7 @@ function RegistrationDialog({ onClose }: { onClose: () => void }) {
                   ) : (
                     <Input
                       aria-label={`Name for card ${formatCardUid(c.cardUid)}`}
-                      placeholder="Student name"
+                      placeholder={t("Student name")}
                       maxLength={100}
                       value={names[c.cardUid] ?? ""}
                       onChange={(e) => setNames({ ...names, [c.cardUid]: e.target.value })}
@@ -221,16 +212,10 @@ function RegistrationDialog({ onClose }: { onClose: () => void }) {
             <ErrorText>{error ?? session.error}</ErrorText>
             <DialogFooter>
               {collecting && (
-                <Button variant="outline" onClick={() => void stop()}>
-                  Stop collecting
-                </Button>
+                <Button variant="outline" onClick={() => void stop()}>{t("Stop collecting")}</Button>
               )}
-              <Button disabled={!free.some((c) => names[c.cardUid]?.trim())} onClick={() => void enrol()}>
-                Create students
-              </Button>
-              <Button variant="ghost" onClick={onClose}>
-                Close
-              </Button>
+              <Button disabled={!free.some((c) => names[c.cardUid]?.trim())} onClick={() => void enrol()}>{t("Create students")}</Button>
+              <Button variant="ghost" onClick={onClose}>{t("Close")}</Button>
             </DialogFooter>
           </div>
         )}

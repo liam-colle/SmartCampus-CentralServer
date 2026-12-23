@@ -11,6 +11,7 @@ import { ChimeOptions } from "@/components/ChimeOptions";
 import { playChime, type ChimeCatalogue, type ChimeMapping } from "@/lib/chimes";
 import { ANNOUNCE_PRIORITIES, PRIORITY_LABEL, languageName, type AnnouncePriority, type VoiceCatalogue } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
+import { t } from "@/i18n";
 
 /** Language, then voice: the choice of voice depends on the language, so the two selects are linked. */
 export function VoicePicker({ catalogue, language, voice, onChange, idPrefix }: { catalogue: VoiceCatalogue; language: string; voice: string; onChange: (next: { language: string; voice: string }) => void; idPrefix: string }) {
@@ -18,7 +19,7 @@ export function VoicePicker({ catalogue, language, voice, onChange, idPrefix }: 
   const voices = catalogue.voices.filter((v) => v.language === language);
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field label="Language" htmlFor={`${idPrefix}-language`}>
+      <Field label={t("Language")} htmlFor={`${idPrefix}-language`}>
         <Select
           id={`${idPrefix}-language`}
           value={language}
@@ -31,7 +32,7 @@ export function VoicePicker({ catalogue, language, voice, onChange, idPrefix }: 
           ))}
         </Select>
       </Field>
-      <Field label="Voice" htmlFor={`${idPrefix}-voice`}>
+      <Field label={t("Voice")} htmlFor={`${idPrefix}-voice`}>
         <Select id={`${idPrefix}-voice`} value={voice} onChange={(e) => onChange({ language, voice: e.target.value })}>
           {voices.map((v) => (
             <option key={v.id} value={v.id}>
@@ -64,14 +65,14 @@ export function ChimePicker({ value, level, onChange, idPrefix }: { value: Chime
 
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <Field label="Chime before the voice" htmlFor={`${idPrefix}-chime`}>
+      <Field label={t("Chime before the voice")} htmlFor={`${idPrefix}-chime`}>
         <Select id={`${idPrefix}-chime`} value={value} onChange={(e) => onChange(e.target.value)}>
-          <option value="auto">The one for this importance</option>
-          <option value="">None</option>
+          <option value="auto">{t("The one for this importance")}</option>
+          <option value="">{t("None")}</option>
           <ChimeOptions catalogue={catalogue.data} />
         </Select>
       </Field>
-      <Button type="button" variant="outline" disabled={!audible || playing} onClick={listen} aria-label="Listen to the chime">
+      <Button type="button" variant="outline" disabled={!audible || playing} onClick={listen} aria-label={t("Listen to the chime")}>
         <Play /> {playing ? "Playing…" : "Listen"}
       </Button>
     </div>
@@ -80,7 +81,7 @@ export function ChimePicker({ value, level, onChange, idPrefix }: { value: Chime
 
 export function ImportanceField({ value, onChange, idPrefix }: { value: AnnouncePriority; onChange: (next: AnnouncePriority) => void; idPrefix: string }) {
   return (
-    <Field label="Importance" htmlFor={`${idPrefix}-importance`}>
+    <Field label={t("Importance")} htmlFor={`${idPrefix}-importance`}>
       <Select id={`${idPrefix}-importance`} value={value} onChange={(e) => onChange(e.target.value as AnnouncePriority)}>
         {ANNOUNCE_PRIORITIES.map((p) => (
           <option key={p} value={p}>
@@ -173,7 +174,7 @@ export function VoiceAnnouncement({ onSent }: { onSent: () => void }) {
                 if (known) setChoice({ language: known.language, voice: known.id });
               }}
             />
-            <Field label="Text to read" htmlFor="v-text" hint={`${text.length} / ${catalogue.maxChars}`}>
+            <Field label={t("Text to read")} htmlFor="v-text" hint={`${text.length} / ${catalogue.maxChars}`}>
               <textarea
                 id="v-text"
                 required
@@ -218,7 +219,7 @@ export function VoiceAnnouncement({ onSent }: { onSent: () => void }) {
               <Button type="button" variant="outline" disabled={!text.trim() || busy !== null} onClick={() => void preview()}>
                 <Play /> {busy === "preview" ? "Generating…" : "Listen first"}
               </Button>
-              {clipUrl && <audio controls autoPlay src={clipUrl} className="h-9 max-w-64" aria-label="Pre-listening of the announcement" />}
+              {clipUrl && <audio controls autoPlay src={clipUrl} className="h-9 max-w-64" aria-label={t("Pre-listening of the announcement")} />}
             </div>
             <TargetPicker value={targets} onChange={setTargets} />
             <ErrorText>{error}</ErrorText>

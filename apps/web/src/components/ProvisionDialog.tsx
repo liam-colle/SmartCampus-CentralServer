@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { formatFingerprint } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
+import { t } from "@/i18n";
 
 /** What the door unit scans. The key travels in the code, out of band, so nobody can swap it on the network. */
 export const provisioningLink = (url: string, key: string) => `smartcampus://provision?${new URLSearchParams({ url, key })}`;
@@ -35,31 +36,31 @@ export function ProvisionDialog({ onClose }: { onClose: () => void }) {
         <DialogHeader>
           <DialogTitle>Provision a device</DialogTitle>
           <DialogDescription>
-            On the terminal, open the Smart Campus app and scan this code. It fills in the server address and key, then asks to be approved here.
+            {t("On the terminal, open the Smart Campus app and scan this code. It fills in the server address and key, then asks to be approved here.")}
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
-          <Field label="Server address devices should use" htmlFor="p-address" hint="Must be reachable from the terminal, for example http://192.168.1.20:3000. Not localhost.">
+          <Field label={t("Server address devices should use")} htmlFor="p-address" hint="Must be reachable from the terminal, for example http://192.168.1.20:3000. Not localhost.">
             <Input id="p-address" value={address} onChange={(e) => setAddress(e.target.value)} />
           </Field>
           <ErrorText>{key.error ?? qrError}</ErrorText>
           <div className="flex justify-center">
             {qr ? (
               // The code needs a light background to be readable by a scanner, whatever the theme.
-              <img src={qr} alt="QR code with the server address and public key" className="size-60 rounded-lg bg-white" />
+              <img src={qr} alt={t("QR code with the server address and public key")} className="size-60 rounded-lg bg-white" />
             ) : (
               <div className="grid size-60 place-items-center rounded-lg border text-sm text-muted-foreground">{key.loading ? "Loading…" : "Enter a valid address"}</div>
             )}
           </div>
           {key.data && (
             <div className="text-sm">
-              <div className="text-muted-foreground">Server key fingerprint, to compare when the terminal fetches the key itself</div>
+              <div className="text-muted-foreground">{t("Server key fingerprint, to compare when the terminal fetches the key itself")}</div>
               <div className="mt-1 break-all font-mono">{formatFingerprint(key.data.fingerprint)}</div>
             </div>
           )}
         </div>
         <DialogFooter>
-          <Button onClick={onClose}>Done</Button>
+          <Button onClick={onClose}>{t("Done")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -16,6 +16,7 @@ import { api, ApiError } from "@/lib/api";
 import { useDeviceStatus } from "@/lib/DeviceStatus";
 import { timeAgo, type Emergency, type EmergencyConfirmation, type EmergencyInfo, type EmergencyKind, type Page, type VoiceCatalogue } from "@/lib/types";
 import { useFetch, useOnChange } from "@/lib/useFetch";
+import { t } from "@/i18n";
 
 export function EmergencyPage() {
   const catalogue = useFetch<{ items: EmergencyInfo[] }>("/emergencies/catalogue");
@@ -34,8 +35,8 @@ export function EmergencyPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Emergency alerts"
-        description="Takes over the door screens and sounds an alarm until you end it. A test uses the same screens with a quiet alarm."
+        title={t("Emergency alerts")}
+        description={t("Takes over the door screens and sounds an alarm until you end it. A test uses the same screens with a quiet alarm.")}
       />
       <ErrorText>{catalogue.error ?? active.error}</ErrorText>
 
@@ -44,7 +45,7 @@ export function EmergencyPage() {
       {catalogue.data && <Trigger catalogue={catalogue.data.items} onTriggered={reloadAll} />}
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-base font-semibold">History</h2>
+        <h2 className="text-base font-semibold">{t("History")}</h2>
         <Table>
           <TableHeader>
             <TableRow>
@@ -61,7 +62,7 @@ export function EmergencyPage() {
                 <TableCell>
                   <span className="mr-2 inline-block size-2 rounded-full align-middle" style={{ background: infoOf(e.kind)?.color }} aria-hidden />
                   <span className="font-medium">{e.title}</span>
-                  {e.testMode && <Badge variant="muted" className="ml-2">Test</Badge>}
+                  {e.testMode && <Badge variant="muted" className="ml-2">{t("Test")}</Badge>}
                 </TableCell>
                 <TableCell>{e.deviceCount}</TableCell>
                 <TableCell className="text-muted-foreground">
@@ -76,8 +77,7 @@ export function EmergencyPage() {
             {!history.loading && history.data?.items.length === 0 && (
               <TableRow>
                 <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
-                  <ShieldAlert className="mx-auto mb-2 size-6" /> No alert has been triggered yet.
-                </TableCell>
+                  <ShieldAlert className="mx-auto mb-2 size-6" />{t("No alert has been triggered yet.")}</TableCell>
               </TableRow>
             )}
           </TableBody>
@@ -91,7 +91,7 @@ function ActiveAlerts({ alerts, onChanged }: { alerts: Emergency[]; onChanged: (
   const [ending, setEnding] = useState<Emergency | null>(null);
 
   return (
-    <section aria-label="Active alerts" className="flex flex-col gap-3 rounded-xl border border-destructive/50 bg-destructive/5 p-4">
+    <section aria-label={t("Active alerts")} className="flex flex-col gap-3 rounded-xl border border-destructive/50 bg-destructive/5 p-4">
       <h2 className="text-base font-semibold text-destructive">{alerts.length === 1 ? "An alert is active" : `${alerts.length} alerts are active`}</h2>
       {alerts.map((alert) => (
         <ActiveAlert key={alert.id} alert={alert} onEnd={() => setEnding(alert)} />
@@ -142,7 +142,7 @@ function EndDialog({ alert, onClose, onEnded }: { alert: Emergency; onClose: () 
           <DialogTitle>End "{alert.title}"</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-4">
-          <Field label="End-of-alert message" htmlFor="end-message" hint="Shown on the screens for a while after the alarm stops. Empty: the alarm just stops.">
+          <Field label={t("End-of-alert message")} htmlFor="end-message" hint="Shown on the screens for a while after the alarm stops. Empty: the alarm just stops.">
             <textarea
               id="end-message"
               rows={3}
@@ -154,7 +154,7 @@ function EndDialog({ alert, onClose, onEnded }: { alert: Emergency; onClose: () 
           </Field>
           {limits.data && (
             <Field
-              label="Show the message for (seconds)"
+              label={t("Show the message for (seconds)")}
               htmlFor="end-seconds"
               hint={`Between ${limits.data.min} and ${limits.data.max}. Empty: ${limits.data.default} seconds, then the door screen comes back.`}
             >
@@ -175,15 +175,11 @@ function EndDialog({ alert, onClose, onEnded }: { alert: Emergency; onClose: () 
           )}
           {voices.data?.enabled && (
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="accent-primary" checked={speak} disabled={!message.trim()} onChange={(e) => setSpeak(e.target.checked)} />
-              Also read it out loud on the speakers
-            </label>
+              <input type="checkbox" className="accent-primary" checked={speak} disabled={!message.trim()} onChange={(e) => setSpeak(e.target.checked)} />{t("Also read it out loud on the speakers")}</label>
           )}
           <ErrorText>{error}</ErrorText>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Keep the alert
-            </Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{t("Keep the alert")}</Button>
             <Button variant="destructive" disabled={busy} onClick={() => void end()}>
               <X /> {busy ? "Ending…" : "End alert"}
             </Button>
@@ -205,7 +201,7 @@ function ActiveAlert({ alert, onEnd }: { alert: Emergency; onEnd: () => void }) 
       <div>
         <div className="font-medium">
           {alert.title}
-          {alert.testMode && <Badge variant="muted" className="ml-2">Test</Badge>}
+          {alert.testMode && <Badge variant="muted" className="ml-2">{t("Test")}</Badge>}
         </div>
         <div className="text-sm text-muted-foreground">
           Started by {alert.startedBy}, {timeAgo(alert.startedAt)}. Showing on {showing} of {alert.deviceCount} screen{alert.deviceCount === 1 ? "" : "s"}.
@@ -217,8 +213,7 @@ function ActiveAlert({ alert, onEnd }: { alert: Emergency; onEnd: () => void }) 
         )}
       </div>
       <Button variant="destructive" onClick={onEnd}>
-        <X /> End alert
-      </Button>
+        <X />{t("End alert")}</Button>
     </div>
   );
 }
@@ -297,7 +292,7 @@ function Trigger({ catalogue, onTriggered }: { catalogue: EmergencyInfo[]; onTri
       </CardHeader>
       <CardContent className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
         <div className="flex flex-col gap-5">
-          <div role="group" aria-label="Kind of emergency" className="grid grid-cols-2 gap-2">
+          <div role="group" aria-label={t("Kind of emergency")} className="grid grid-cols-2 gap-2">
             {catalogue.map((i) => (
               <button
                 key={i.kind}
@@ -327,8 +322,8 @@ function Trigger({ catalogue, onTriggered }: { catalogue: EmergencyInfo[]; onTri
               }}
             />
             <span>
-              <span className="font-medium">Test mode</span>
-              <span className="block text-muted-foreground">The screen says it is a test and the alarm plays quietly. Quiet hours still apply.</span>
+              <span className="font-medium">{t("Test mode")}</span>
+              <span className="block text-muted-foreground">{t("The screen says it is a test and the alarm plays quietly. Quiet hours still apply.")}</span>
             </span>
           </label>
 
@@ -356,7 +351,7 @@ function Trigger({ catalogue, onTriggered }: { catalogue: EmergencyInfo[]; onTri
                 }}
               />
               <span>
-                <span className="font-medium">Also read the instructions aloud</span>
+                <span className="font-medium">{t("Also read the instructions aloud")}</span>
                 <span className="block text-muted-foreground">{emergencyVoiceLabel ? `${emergencyVoiceLabel} reads` : "A voice reads"} them on the speakers after the alarm starts. If it fails, the alarm and the screens are not affected.</span>
               </span>
             </label>
@@ -367,11 +362,10 @@ function Trigger({ catalogue, onTriggered }: { catalogue: EmergencyInfo[]; onTri
             </p>
           )}
           {needsSetup ? (
-            <p role="alert" className="rounded-lg border border-destructive/50 bg-destructive/5 p-3 text-sm">
-              Alerts need two-factor authentication. <Link to="/security" className="text-primary underline-offset-4 hover:underline">Set it up</Link> first.
+            <p role="alert" className="rounded-lg border border-destructive/50 bg-destructive/5 p-3 text-sm">{t("Alerts need two-factor authentication.")}<Link to="/security" className="text-primary underline-offset-4 hover:underline">{t("Set it up")}</Link> first.
             </p>
           ) : (testMode || pending) && (
-            <Field label="Authenticator code" htmlFor="e-code" hint="Required for every alert, including tests.">
+            <Field label={t("Authenticator code")} htmlFor="e-code" hint="Required for every alert, including tests.">
               <Input id="e-code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={(e) => setCode(e.target.value)} className="max-w-40 font-mono tracking-widest" />
             </Field>
           )}
@@ -382,15 +376,13 @@ function Trigger({ catalogue, onTriggered }: { catalogue: EmergencyInfo[]; onTri
               {busy ? "Sending…" : testMode ? "Start test" : pending ? "Confirm: sound the alarm" : "Trigger alert"}
             </Button>
             {pending && (
-              <Button variant="ghost" onClick={cancelPending}>
-                Cancel
-              </Button>
+              <Button variant="ghost" onClick={cancelPending}>{t("Cancel")}</Button>
             )}
           </div>
         </div>
 
         <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-medium text-muted-foreground">What the door screens will show</h3>
+          <h3 className="text-sm font-medium text-muted-foreground">{t("What the door screens will show")}</h3>
           <EmergencyPreview kind={kind} title={info.title} instructions={info.instructions} testMode={testMode} />
         </div>
       </CardContent>

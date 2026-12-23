@@ -23,6 +23,7 @@ import {
 } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
 import { useRoomOptions } from "./DevicesPage";
+import { t , ask } from "@/i18n";
 
 const GROUPS = ["admin", "operator", "student"] as const;
 const dateTime = (value: string) => new Date(value).toLocaleString([], { dateStyle: "short", timeStyle: "medium" });
@@ -40,8 +41,8 @@ export function AccessPage() {
   const [tab, setTab] = useState<Tab>("rules");
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Access control" description="Who may open which door, and every passage. A card passes only when a rule covers it." />
-      <div role="tablist" aria-label="Access control sections" className="flex gap-1 border-b">
+      <PageHeader title={t("Access control")} description={t("Who may open which door, and every passage. A card passes only when a rule covers it.")} />
+      <div role="tablist" aria-label={t("Access control sections")} className="flex gap-1 border-b">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -73,7 +74,7 @@ function Rules() {
   const subject = (r: AccessRule) => (r.group ? `Group: ${GROUP_LABEL[r.group]}` : (people.data?.items.find((p) => p.id === r.user)?.name ?? "A person"));
 
   async function remove(r: AccessRule) {
-    if (!confirm(`Delete the rule "${r.name}"?`)) return;
+    if (!ask(`Delete the rule "${r.name}"?`)) return;
     setActionError(null);
     try {
       await api(`/access/rules/${r.id}`, { method: "DELETE" });
@@ -87,8 +88,7 @@ function Rules() {
     <div className="flex flex-col gap-4">
       <div className="flex justify-end">
         <Button onClick={() => setEditing("new")}>
-          <Plus /> Add rule
-        </Button>
+          <Plus />{t("Add rule")}</Button>
       </div>
       <ErrorText>{rules.error ?? actionError}</ErrorText>
       <Table>
@@ -105,7 +105,7 @@ function Rules() {
           {rules.data?.items.map((r) => (
             <TableRow key={r.id}>
               <TableCell className="font-medium">
-                {r.name} {!r.enabled && <Badge variant="muted">Off</Badge>}
+                {r.name} {!r.enabled && <Badge variant="muted">{t("Off")}</Badge>}
               </TableCell>
               <TableCell>{rooms.label(r.room)}</TableCell>
               <TableCell>{subject(r)}</TableCell>
@@ -127,9 +127,7 @@ function Rules() {
           ))}
           {!rules.loading && rules.data?.items.length === 0 && (
             <TableRow>
-              <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
-                No rule yet, so every card is refused.
-              </TableCell>
+              <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">{t("No rule yet, so every card is refused.")}</TableCell>
             </TableRow>
           )}
         </TableBody>
@@ -204,13 +202,13 @@ function RuleDialog({ rule, rooms, people, onClose, onSaved }: { rule: AccessRul
           <DialogTitle>{rule ? `Edit ${rule.name}` : "New access rule"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          <Field label="Name" htmlFor="ar-name">
+          <Field label={t("Name")} htmlFor="ar-name">
             <Input id="ar-name" required maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Room" htmlFor="ar-room">
+            <Field label={t("Room")} htmlFor="ar-room">
               <Select id="ar-room" required value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })}>
-                <option value="">Choose a room</option>
+                <option value="">{t("Choose a room")}</option>
                 {rooms.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.label}
@@ -218,16 +216,16 @@ function RuleDialog({ rule, rooms, people, onClose, onSaved }: { rule: AccessRul
                 ))}
               </Select>
             </Field>
-            <Field label="Who" htmlFor="ar-subject" hint="Only people with a card are listed.">
+            <Field label={t("Who")} htmlFor="ar-subject" hint="Only people with a card are listed.">
               <Select id="ar-subject" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })}>
-                <optgroup label="Everyone of a group">
+                <optgroup label={t("Everyone of a group")}>
                   {GROUPS.map((g) => (
                     <option key={g} value={`group:${g}`}>
                       {GROUP_LABEL[g]}
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="One person">
+                <optgroup label={t("One person")}>
                   {people.map((p) => (
                     <option key={p.id} value={`user:${p.id}`}>
                       {p.name}
@@ -238,7 +236,7 @@ function RuleDialog({ rule, rooms, people, onClose, onSaved }: { rule: AccessRul
             </Field>
           </div>
           <fieldset>
-            <legend className="mb-2 text-sm font-medium">Days</legend>
+            <legend className="mb-2 text-sm font-medium">{t("Days")}</legend>
             <div className="flex flex-wrap gap-3">
               {WEEKDAYS.map((label, day) => (
                 <label key={label} className="flex items-center gap-1.5 text-sm">
@@ -249,28 +247,24 @@ function RuleDialog({ rule, rooms, people, onClose, onSaved }: { rule: AccessRul
             </div>
           </fieldset>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="From" htmlFor="ar-from" hint="Same hour twice: the whole day.">
+            <Field label={t("From")} htmlFor="ar-from" hint="Same hour twice: the whole day.">
               <Input id="ar-from" type="time" required value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} />
             </Field>
-            <Field label="To" htmlFor="ar-to" hint="Earlier than the start: runs past midnight.">
+            <Field label={t("To")} htmlFor="ar-to" hint="Earlier than the start: runs past midnight.">
               <Input id="ar-to" type="time" required value={form.to} onChange={(e) => setForm({ ...form, to: e.target.value })} />
             </Field>
-            <Field label="First day (optional)" htmlFor="ar-valid-from">
+            <Field label={t("First day (optional)")} htmlFor="ar-valid-from">
               <Input id="ar-valid-from" type="date" value={form.validFrom} onChange={(e) => setForm({ ...form, validFrom: e.target.value })} />
             </Field>
-            <Field label="Last day (optional)" htmlFor="ar-valid-until">
+            <Field label={t("Last day (optional)")} htmlFor="ar-valid-until">
               <Input id="ar-valid-until" type="date" value={form.validUntil} onChange={(e) => setForm({ ...form, validUntil: e.target.value })} />
             </Field>
           </div>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} className="size-4 accent-primary" />
-            Rule in force
-          </label>
+            <input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} className="size-4 accent-primary" />{t("Rule in force")}</label>
           <ErrorText>{error}</ErrorText>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>
-              Cancel
-            </Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{t("Cancel")}</Button>
             <Button type="submit" disabled={busy}>
               {busy ? "Saving…" : "Save"}
             </Button>
@@ -302,9 +296,9 @@ function Journal() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3">
-        <Field label="Room" htmlFor="j-room">
+        <Field label={t("Room")} htmlFor="j-room">
           <Select id="j-room" value={room} onChange={(e) => choose(setRoom, e.target.value)}>
-            <option value="">Every room</option>
+            <option value="">{t("Every room")}</option>
             {rooms.items.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.building.code} {r.code}
@@ -312,20 +306,17 @@ function Journal() {
             ))}
           </Select>
         </Field>
-        <Field label="Outcome" htmlFor="j-granted">
+        <Field label={t("Outcome")} htmlFor="j-granted">
           <Select id="j-granted" value={granted} onChange={(e) => choose(setGranted, e.target.value)}>
-            <option value="">Granted and refused</option>
-            <option value="true">Granted</option>
-            <option value="false">Refused</option>
+            <option value="">{t("Granted and refused")}</option>
+            <option value="true">{t("Granted")}</option>
+            <option value="false">{t("Refused")}</option>
           </Select>
         </Field>
-        <Button variant="outline" onClick={events.reload}>
-          Refresh
-        </Button>
+        <Button variant="outline" onClick={events.reload}>{t("Refresh")}</Button>
         <Button variant="outline" asChild>
           <a href={`/api/access/events.csv?${filter}`} download>
-            <Download /> Export CSV
-          </a>
+            <Download />{t("Export CSV")}</a>
         </Button>
       </div>
       <ErrorText>{events.error}</ErrorText>
@@ -346,32 +337,26 @@ function Journal() {
               <TableCell>
                 {e.deviceName || e.deviceId} <span className="text-muted-foreground">{rooms.label(e.room)}</span>
               </TableCell>
-              <TableCell>{e.userName ?? <span className="text-muted-foreground">Unknown</span>}</TableCell>
+              <TableCell>{e.userName ?? <span className="text-muted-foreground">{t("Unknown")}</span>}</TableCell>
               <TableCell className="font-mono text-xs">{formatCardUid(e.cardUid)}</TableCell>
               <TableCell>
-                <Badge variant={e.granted ? "default" : "destructive"}>{ACCESS_REASON_LABEL[e.reason]}</Badge> {e.offline && <Badge variant="muted">Decided offline</Badge>}
+                <Badge variant={e.granted ? "default" : "destructive"}>{ACCESS_REASON_LABEL[e.reason]}</Badge> {e.offline && <Badge variant="muted">{t("Decided offline")}</Badge>}
               </TableCell>
             </TableRow>
           ))}
           {!events.loading && events.data?.items.length === 0 && (
             <TableRow>
-              <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
-                No passage matches.
-              </TableCell>
+              <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">{t("No passage matches.")}</TableCell>
             </TableRow>
           )}
         </TableBody>
       </Table>
       <div className="flex items-center justify-end gap-2 text-sm text-muted-foreground">
-        <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-          Previous
-        </Button>
+        <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t("Previous")}</Button>
         <span className="tabular-nums">
           {page} / {pages}
         </span>
-        <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>
-          Next
-        </Button>
+        <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>{t("Next")}</Button>
       </div>
     </div>
   );
@@ -400,7 +385,7 @@ function Points() {
           {points.data?.items.map((p) => (
             <TableRow key={p.id}>
               <TableCell className="font-medium">{p.name || p.id}</TableCell>
-              <TableCell>{rooms.label(p.room) || <Badge variant="destructive">No room: refuses all</Badge>}</TableCell>
+              <TableCell>{rooms.label(p.room) || <Badge variant="destructive">{t("No room: refuses all")}</Badge>}</TableCell>
               <TableCell>
                 <Badge variant={p.online ? "default" : "muted"}>{p.online ? "Online" : "Offline"}</Badge>
               </TableCell>
@@ -412,9 +397,7 @@ function Points() {
           ))}
           {!points.loading && points.data?.items.length === 0 && (
             <TableRow>
-              <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
-                No access point yet. Enrol an access unit, or switch a door unit to access control from its page.
-              </TableCell>
+              <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">{t("No access point yet. Enrol an access unit, or switch a door unit to access control from its page.")}</TableCell>
             </TableRow>
           )}
         </TableBody>

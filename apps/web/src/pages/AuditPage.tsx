@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type AuditEntry, type Page } from "@/lib/types";
 import { useDebounced, useFetch } from "@/lib/useFetch";
+import { t } from "@/i18n";
 
 const LIMIT = 50;
 
@@ -49,22 +50,19 @@ export function AuditPage() {
   return (
     <div>
       <PageHeader
-        title="Audit log"
-        description="Who did what, and when. Entries are only ever added, never changed."
+        title={t("Audit log")}
+        description={t("Who did what, and when. Entries are only ever added, never changed.")}
         actions={
           <Button variant="outline" asChild>
             <a href={`/api/stats/export/audit?${exportParams}`} download>
-              <Download /> Export CSV
-            </a>
+              <Download />{t("Export CSV")}</a>
           </Button>
         }
       />
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="a-action" className="text-sm font-medium">
-            Action
-          </label>
-          <Input id="a-action" list="audit-actions" placeholder="e.g. emergency." value={action} onChange={(e) => reset(setAction)(e.target.value)} />
+          <label htmlFor="a-action" className="text-sm font-medium">{t("Action")}</label>
+          <Input id="a-action" list="audit-actions" placeholder={t("e.g. emergency.")} value={action} onChange={(e) => reset(setAction)(e.target.value)} />
           <datalist id="audit-actions">
             {list.data?.actions.map((a) => (
               <option key={a} value={a} />
@@ -72,21 +70,15 @@ export function AuditPage() {
           </datalist>
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="a-actor" className="text-sm font-medium">
-            Person
-          </label>
-          <Input id="a-actor" placeholder="Name" value={actor} onChange={(e) => reset(setActor)(e.target.value)} />
+          <label htmlFor="a-actor" className="text-sm font-medium">{t("Person")}</label>
+          <Input id="a-actor" placeholder={t("Name")} value={actor} onChange={(e) => reset(setActor)(e.target.value)} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="a-from" className="text-sm font-medium">
-            From
-          </label>
+          <label htmlFor="a-from" className="text-sm font-medium">{t("From")}</label>
           <Input id="a-from" type="date" value={from} onChange={(e) => reset(setFrom)(e.target.value)} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="a-to" className="text-sm font-medium">
-            To
-          </label>
+          <label htmlFor="a-to" className="text-sm font-medium">{t("To")}</label>
           <Input id="a-to" type="date" value={to} onChange={(e) => reset(setTo)(e.target.value)} />
         </div>
       </div>
@@ -117,9 +109,7 @@ export function AuditPage() {
           ))}
           {!list.loading && list.data?.items.length === 0 && (
             <TableRow>
-              <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
-                No entry matches.
-              </TableCell>
+              <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">{t("No entry matches.")}</TableCell>
             </TableRow>
           )}
         </TableBody>
@@ -129,15 +119,11 @@ export function AuditPage() {
           {total} entr{total === 1 ? "y" : "ies"}
         </span>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-            Previous
-          </Button>
+          <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t("Previous")}</Button>
           <span className="tabular-nums">
             {page} / {pages}
           </span>
-          <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>
-            Next
-          </Button>
+          <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => setPage(page + 1)}>{t("Next")}</Button>
         </div>
       </div>
     </div>

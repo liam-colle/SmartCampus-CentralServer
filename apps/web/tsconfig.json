@@ -5,6 +5,7 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
+    "jsxImportSource": "@/i18n/jsx",
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noEmit": true,

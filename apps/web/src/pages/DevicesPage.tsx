@@ -25,6 +25,7 @@ import {
   type Room,
 } from "@/lib/types";
 import { useFetch, useOnChange } from "@/lib/useFetch";
+import { t , ask } from "@/i18n";
 
 export function useRoomOptions() {
   const rooms = useFetch<Page<Room>>("/rooms?limit=200");
@@ -59,15 +60,14 @@ export function DevicesPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Devices</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("Devices")}</h1>
           <p className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
             <Radio className={status.live ? "size-4 text-primary" : "size-4"} />
             {status.live ? `Live: ${onlineCount} of ${active} online` : "Live updates unavailable, showing the last known state"}
           </p>
         </div>
         <Button onClick={() => setProvisioning(true)}>
-          <Plus /> Provision a device
-        </Button>
+          <Plus />{t("Provision a device")}</Button>
       </div>
       {provisioning && <ProvisionDialog onClose={() => setProvisioning(false)} />}
 
@@ -77,9 +77,7 @@ export function DevicesPage() {
           {status.requests.length > 0 && <Badge>{status.requests.length}</Badge>}
         </h2>
         {status.requests.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No device is waiting. When a new device is started it asks to connect and appears here at once, ready to approve or deny.
-          </p>
+          <p className="text-sm text-muted-foreground">{t("No device is waiting. When a new device is started it asks to connect and appears here at once, ready to approve or deny.")}</p>
         ) : (
           status.requests.map((r) => <RequestCard key={r.id} request={r} rooms={rooms.items} onDone={status.reloadRequests} />)
         )}
@@ -117,16 +115,14 @@ export function DevicesPage() {
                 </TableCell>
                 <TableCell className="text-muted-foreground">{online ? "now" : timeAgo(d.lastSeenAt)}</TableCell>
                 <TableCell>
-                  {d.status !== "active" ? "–" : drift.length === 0 ? <span className="text-muted-foreground">In sync</span> : <Badge variant="destructive">{drift.length} pending</Badge>}
+                  {d.status !== "active" ? "–" : drift.length === 0 ? <span className="text-muted-foreground">{t("In sync")}</span> : <Badge variant="destructive">{drift.length} pending</Badge>}
                 </TableCell>
               </TableRow>
             );
           })}
           {!devices.loading && items.length === 0 && (
             <TableRow>
-              <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
-                No devices yet. Start a device and approve its connection request above.
-              </TableCell>
+              <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">{t("No devices yet. Start a device and approve its connection request above.")}</TableCell>
             </TableRow>
           )}
         </TableBody>
@@ -144,7 +140,7 @@ function RequestCard({ request, rooms, onDone }: { request: EnrollmentRequest; r
   const label = request.name || DEVICE_TYPE_LABEL[request.type];
 
   async function resolve(action: "approve" | "deny") {
-    if (action === "deny" && !confirm(`Deny the request from ${label}? That key cannot ask again for an hour.`)) return;
+    if (action === "deny" && !ask(`Deny the request from ${label}? That key cannot ask again for an hour.`)) return;
     setBusy(action);
     setError(null);
     try {
@@ -169,11 +165,11 @@ function RequestCard({ request, rooms, onDone }: { request: EnrollmentRequest; r
               {label} <Badge variant="muted">{DEVICE_TYPE_LABEL[request.type]}</Badge>
             </div>
             <dl className="mt-2 grid grid-cols-[6rem_1fr] gap-y-1 text-sm">
-              <dt className="text-muted-foreground">Fingerprint</dt>
+              <dt className="text-muted-foreground">{t("Fingerprint")}</dt>
               <dd className="font-mono text-xs break-words">{formatFingerprint(request.fingerprint)}</dd>
-              <dt className="text-muted-foreground">From</dt>
+              <dt className="text-muted-foreground">{t("From")}</dt>
               <dd className="font-mono text-xs">{request.ip ?? "unknown address"}</dd>
-              <dt className="text-muted-foreground">Requested</dt>
+              <dt className="text-muted-foreground">{t("Requested")}</dt>
               <dd>
                 {timeAgo(request.requestedAt)} <span className="text-muted-foreground">· {timeLeft(request.expiresAt)}</span>
               </dd>
@@ -183,17 +179,13 @@ function RequestCard({ request, rooms, onDone }: { request: EnrollmentRequest; r
 
         <div className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
           <div className="flex flex-col gap-2">
-            <label htmlFor={`n-${request.id}`} className="text-sm font-medium">
-              Name
-            </label>
+            <label htmlFor={`n-${request.id}`} className="text-sm font-medium">{t("Name")}</label>
             <Input id={`n-${request.id}`} maxLength={100} placeholder={request.id} value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="flex flex-col gap-2">
-            <label htmlFor={`r-${request.id}`} className="text-sm font-medium">
-              Room
-            </label>
+            <label htmlFor={`r-${request.id}`} className="text-sm font-medium">{t("Room")}</label>
             <Select id={`r-${request.id}`} value={room} onChange={(e) => setRoom(e.target.value)}>
-              <option value="">Not assigned</option>
+              <option value="">{t("Not assigned")}</option>
               {rooms.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.building.code} {r.code}
@@ -206,8 +198,7 @@ function RequestCard({ request, rooms, onDone }: { request: EnrollmentRequest; r
               <Check /> {busy === "approve" ? "Approving…" : "Approve"}
             </Button>
             <Button variant="outline" onClick={() => void resolve("deny")} disabled={busy !== null}>
-              <X /> Deny
-            </Button>
+              <X />{t("Deny")}</Button>
           </div>
         </div>
         <ErrorText>{error}</ErrorText>

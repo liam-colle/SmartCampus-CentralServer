@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import type { ScopeKind, ScopeView, ScreenGroup, ScreensOverview, TileKinds } from "@/lib/types";
 import { useFetch } from "@/lib/useFetch";
 import { cn } from "@/lib/utils";
+import { t , ask } from "@/i18n";
 
 interface Scope {
   scope: ScopeKind;
@@ -49,7 +50,7 @@ export function ScreensPage() {
   const group = selected.scope === "group" ? overview.data?.groups.find((g) => g.id === selected.key) : undefined;
 
   async function removeGroup(g: ScreenGroup) {
-    if (!confirm(`Delete the group "${g.name}"? Its screens go back to the default settings and playlist.`)) return;
+    if (!ask(`Delete the group "${g.name}"? Its screens go back to the default settings and playlist.`)) return;
     setError(null);
     try {
       await api(`/faculty/groups/${g.id}`, { method: "DELETE" });
@@ -63,37 +64,36 @@ export function ScreensPage() {
   return (
     <div>
       <PageHeader
-        title="Faculty screens"
-        description="Group screens, set how they look and choose what they rotate through. A screen's own settings win over its group's."
+        title={t("Faculty screens")}
+        description={t("Group screens, set how they look and choose what they rotate through. A screen's own settings win over its group's.")}
         actions={
           <>
             <Button variant="outline" asChild>
-              <Link to="/media">Media library</Link>
+              <Link to="/media">{t("Media library")}</Link>
             </Button>
             <Button variant="outline" asChild>
-              <Link to="/news">News</Link>
+              <Link to="/news">{t("News")}</Link>
             </Button>
             <Button onClick={() => setDialog({ group: null })}>
-              <Plus /> New group
-            </Button>
+              <Plus />{t("New group")}</Button>
           </>
         }
       />
       <ErrorText>{overview.error ?? registry.error ?? error}</ErrorText>
 
       <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
-        <nav aria-label="Screens and groups" className="flex flex-col gap-4">
+        <nav aria-label={t("Screens and groups")} className="flex flex-col gap-4">
           <ScopeItem
             icon={<Layers className="size-4" aria-hidden />}
-            label="All screens"
+            label={t("All screens")}
             detail="The default for every screen"
             active={selected.scope === "default"}
             own={overview.data?.default}
             onClick={() => select({ scope: "default", key: "-" })}
           />
 
-          <section aria-label="Groups">
-            <h2 className="mb-1.5 px-3 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Groups</h2>
+          <section aria-label={t("Groups")}>
+            <h2 className="mb-1.5 px-3 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{t("Groups")}</h2>
             <div className="flex flex-col gap-0.5">
               {overview.data?.groups.map((g) => (
                 <ScopeItem
@@ -106,12 +106,12 @@ export function ScreensPage() {
                   onClick={() => select({ scope: "group", key: g.id })}
                 />
               ))}
-              {overview.data?.groups.length === 0 && <p className="px-3 py-1 text-sm text-muted-foreground">No group yet.</p>}
+              {overview.data?.groups.length === 0 && <p className="px-3 py-1 text-sm text-muted-foreground">{t("No group yet.")}</p>}
             </div>
           </section>
 
-          <section aria-label="Screens">
-            <h2 className="mb-1.5 px-3 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Screens</h2>
+          <section aria-label={t("Screens")}>
+            <h2 className="mb-1.5 px-3 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{t("Screens")}</h2>
             <div className="flex flex-col gap-0.5">
               {overview.data?.displays.map((d) => (
                 <ScopeItem
@@ -126,8 +126,7 @@ export function ScreensPage() {
                 />
               ))}
               {overview.data?.displays.length === 0 && (
-                <p className="px-3 py-1 text-sm text-muted-foreground">
-                  No Faculty screen is enrolled. Approve one from <Link to="/devices" className="text-primary underline-offset-4 hover:underline">Devices</Link>.
+                <p className="px-3 py-1 text-sm text-muted-foreground">{t("No Faculty screen is enrolled. Approve one from")}<Link to="/devices" className="text-primary underline-offset-4 hover:underline">{t("Devices")}</Link>.
                 </p>
               )}
             </div>
@@ -138,7 +137,7 @@ export function ScreensPage() {
           {view.error ? (
             <ErrorText>{view.error}</ErrorText>
           ) : !view.data || !registry.data ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
+            <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
           ) : (
             <div className="flex flex-col gap-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -147,36 +146,34 @@ export function ScreensPage() {
                   <p className="mt-1 text-sm text-muted-foreground">
                     {view.data.scope === "default" && "Applies to every screen that does not set its own."}
                     {view.data.scope === "group" && `${view.data.screens} screen${view.data.screens === 1 ? "" : "s"} follow this group unless they set their own.`}
-                    {view.data.scope === "device" && (view.data.group ? <>In the group <button type="button" className="text-primary underline-offset-4 hover:underline" onClick={() => select({ scope: "group", key: view.data!.group!.id })}>{view.data.group.name}</button>. Its own settings win.</> : "Not in a group: follows the default.")}
+                    {view.data.scope === "device" && (view.data.group ? <>{t("In the group")}<button type="button" className="text-primary underline-offset-4 hover:underline" onClick={() => select({ scope: "group", key: view.data!.group!.id })}>{view.data.group.name}</button>. Its own settings win.</> : "Not in a group: follows the default.")}
                   </p>
                 </div>
                 {group && (
                   <div className="flex gap-2">
                     <Button variant="outline" size="sm" onClick={() => setDialog({ group })}>
-                      <Pencil /> Edit group
-                    </Button>
+                      <Pencil />{t("Edit group")}</Button>
                     <Button variant="outline" size="sm" onClick={() => void removeGroup(group)}>
-                      <Trash2 /> Delete
-                    </Button>
+                      <Trash2 />{t("Delete")}</Button>
                   </div>
                 )}
               </div>
 
-              <div role="tablist" aria-label="What to edit" className="flex gap-1 border-b">
-                {(["carousel", "settings"] as const).map((t) => (
+              <div role="tablist" aria-label={t("What to edit")} className="flex gap-1 border-b">
+                {(["carousel", "settings"] as const).map((tabId) => (
                   <button
-                    key={t}
+                    key={tabId}
                     type="button"
                     role="tab"
-                    id={`tab-${t}`}
-                    aria-selected={tab === t}
+                    id={`tab-${tabId}`}
+                    aria-selected={tab === tabId}
                     aria-controls="tab-panel"
-                    onClick={() => setTab(t)}
-                    className={cn("-mb-px border-b-2 px-4 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60", tab === t ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
+                    onClick={() => setTab(tabId)}
+                    className={cn("-mb-px border-b-2 px-4 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60", tab === tabId ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
                   >
-                    {t === "carousel" ? "Carousel" : "Settings"}
-                    {t === "carousel" && view.data!.scenes && <Badge className="ml-2">Own</Badge>}
-                    {t === "settings" && Object.keys(view.data!.config).length > 0 && <Badge className="ml-2">Own</Badge>}
+                    {tabId === "carousel" ? "Carousel" : "Settings"}
+                    {tabId === "carousel" && view.data!.scenes && <Badge className="ml-2">{t("Own")}</Badge>}
+                    {tabId === "settings" && Object.keys(view.data!.config).length > 0 && <Badge className="ml-2">{t("Own")}</Badge>}
                   </button>
                 ))}
               </div>
