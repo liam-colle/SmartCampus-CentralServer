@@ -1,6 +1,7 @@
 import { fingerprint, loadPublicKey } from "@smartcampus/handshake";
 import { CloseCode, deviceTypeSpec, ulid } from "@smartcampus/protocol";
 import { config } from "../config.js";
+import { ctosHelpOffer } from "./ctosHelp.js";
 import { HttpError } from "../lib/errors.js";
 import { settingsOf } from "./deviceTypes.js";
 import { DeviceModel, requestDto, type DeviceDoc, type DeviceType } from "../models/device.js";
@@ -148,7 +149,7 @@ export async function activePublicKey(deviceId: string): Promise<string | null> 
 
 /** The full desired state sent on connection. Announcements and registration windows that already expired are left out. */
 export async function desiredState(deviceId: string): Promise<Record<string, unknown>> {
-  const d = await DeviceModel.findOne({ deviceId }, { desired: 1 });
+  const d = await DeviceModel.findOne({ deviceId }, { desired: 1, type: 1 });
   const desired = { ...((d?.desired as Record<string, unknown> | undefined) ?? {}) };
   const announcements = desired.announcements as Record<string, { expiresAt?: number }> | undefined;
   if (announcements) {
@@ -163,6 +164,8 @@ export async function desiredState(deviceId: string): Promise<Record<string, unk
   // A reader that was offline when its registration window closed must not wake up in that mode.
   const registration = desired.registration as { expiresAt?: number } | null | undefined;
   if (registration?.expiresAt !== undefined && registration.expiresAt <= Date.now()) desired.registration = null;
+  // What ctOS offers a door is read now, so a door that joins after ctOS was switched on does not wait for the next refresh.
+  if (d?.type === "door") desired.ctosHelp = await ctosHelpOffer();
   // The language of the campus, so terminals speak it without being set up one by one.
   desired.locale = config.DEFAULT_LOCALE;
   return desired;
