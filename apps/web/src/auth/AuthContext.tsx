@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, setUnauthorizedHandler } from "@/lib/api";
+import { asLocale, useLocale } from "@/i18n";
 import type { Group, Role } from "@/lib/types";
 
 export interface User {
@@ -15,6 +16,8 @@ export interface User {
 export interface Providers {
   local: boolean;
   azure: boolean;
+  /** The language the campus chose. */
+  locale?: string;
 }
 
 interface Session {
@@ -46,6 +49,7 @@ const WARNING_SECONDS = 60;
 const ACTIVITY_EVENTS = ["pointerdown", "pointermove", "keydown", "scroll", "touchstart"] as const;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { setLocale } = useLocale();
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
@@ -63,7 +67,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    api<Providers>("/auth/providers").then(setProviders).catch(() => {});
+    api<Providers>("/auth/providers")
+      .then((p) => {
+        setProviders(p);
+        // The campus's language is the default; a choice made in this browser wins (see LocaleProvider).
+        const wanted = asLocale(p.locale);
+        if (wanted) setLocale(wanted, false);
+      })
+      .catch(() => {});
     api<{ user: User; session: Session }>("/auth/me")
       .then((r) => {
         setUser(r.user);

@@ -1,3 +1,4 @@
+import { currentLocale } from "@/i18n";
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -30,13 +31,17 @@ export async function api<T>(path: string, init: Init = {}): Promise<T> {
   const hasBody = init.body !== undefined || init.csv !== undefined || init.file !== undefined;
   const res = await fetch(`/api${path}`, {
     method: init.method ?? (hasBody ? "POST" : "GET"),
-    headers: init.file
-      ? { "Content-Type": init.file.type || "application/octet-stream" }
-      : init.csv !== undefined
-        ? { "Content-Type": "text/csv" }
-        : init.body !== undefined
-          ? { "Content-Type": "application/json" }
-          : undefined,
+    headers: {
+      // The server answers its errors in this language.
+      "X-Locale": currentLocale(),
+      ...(init.file
+        ? { "Content-Type": init.file.type || "application/octet-stream" }
+        : init.csv !== undefined
+          ? { "Content-Type": "text/csv" }
+          : init.body !== undefined
+            ? { "Content-Type": "application/json" }
+            : undefined),
+    },
     body: init.file ?? init.csv ?? (init.body !== undefined ? JSON.stringify(init.body) : undefined),
     credentials: "same-origin",
   });
@@ -55,7 +60,7 @@ export async function api<T>(path: string, init: Init = {}): Promise<T> {
 export async function apiBlob(path: string, body: unknown): Promise<Blob> {
   const res = await fetch(`/api${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-Locale": currentLocale() },
     body: JSON.stringify(body),
     credentials: "same-origin",
   });

@@ -11,6 +11,7 @@ import { useDeviceStatus } from "@/lib/DeviceStatus";
 import { SECTIONS, itemsFor } from "@/lib/sections";
 import { useFetch } from "@/lib/useFetch";
 import { DEVICE_TYPE_LABEL, PRIORITY_LABEL, timeAgo, type Announcement, type Building, type Device, type Emergency, type Overview, type Page, type Reservation, type StaffMember } from "@/lib/types";
+import { localizedFields, t } from "@/i18n";
 
 function Stat({ to, icon, label, value, hint }: { to: string; icon: ReactNode; label: string; value: number | string; hint?: string }) {
   return (
@@ -30,7 +31,7 @@ function Stat({ to, icon, label, value, hint }: { to: string; icon: ReactNode; l
 }
 
 /** A dashboard box: title, optional link to the full page, and a body that scrolls on its own if long. */
-function Box({ title, to, linkLabel = "Open", className, children }: { title: string; to?: string; linkLabel?: string; className?: string; children: ReactNode }) {
+function Box({ title, to, linkLabel = t("Open"), className, children }: { title: string; to?: string; linkLabel?: string; className?: string; children: ReactNode }) {
   return (
     <Card className={className}>
       <CardHeader className="flex-row items-center justify-between">
@@ -46,7 +47,7 @@ function Box({ title, to, linkLabel = "Open", className, children }: { title: st
   );
 }
 
-const EXPORTS: { id: string; label: string; admin?: boolean }[] = [
+const EXPORTS: { id: string; label: string; admin?: boolean }[] = localizedFields([
   { id: "devices", label: "Devices" },
   { id: "announcements", label: "Announcements" },
   { id: "reservations", label: "Reservations" },
@@ -54,7 +55,7 @@ const EXPORTS: { id: string; label: string; admin?: boolean }[] = [
   { id: "emergencies", label: "Emergencies" },
   { id: "messages", label: "Messages" },
   { id: "audit", label: "Audit log", admin: true },
-];
+], ["label"]);
 
 const Empty = ({ children }: { children: ReactNode }) => <p className="text-sm text-muted-foreground">{children}</p>;
 
@@ -87,7 +88,7 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Overview" description={`Welcome back, ${user?.name}.`} />
+      <PageHeader title={t("Overview")} description={`Welcome back, ${user?.name}.`} />
 
       {alerts.length > 0 && (
         <Link to="/emergency" className="block rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/60">
@@ -95,8 +96,8 @@ export function DashboardPage() {
             <CardContent className="flex items-center gap-3 text-sm">
               <Siren className="size-5 text-destructive" aria-hidden />
               <span className="font-medium">{alerts.length === 1 ? alerts[0]?.title : `${alerts.length} emergency alerts are active`}</span>
-              {alerts.some((a) => a.testMode) && <Badge variant="muted">Test</Badge>}
-              <span className="ml-auto text-muted-foreground">Manage</span>
+              {alerts.some((a) => a.testMode) && <Badge variant="muted">{t("Test")}</Badge>}
+              <span className="ml-auto text-muted-foreground">{t("Manage")}</span>
             </CardContent>
           </Card>
         </Link>
@@ -126,17 +127,17 @@ export function DashboardPage() {
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <Stat to="/buildings" icon={<Building2 />} label="Buildings" value={buildings.data?.items.length ?? "–"} />
-        <Stat to="/rooms" icon={<DoorOpen />} label="Rooms" value={rooms ?? "–"} />
-        {manager && <Stat to="/devices" icon={<Radio />} label="Devices online" value={activeDevices ? `${onlineCount}/${activeDevices.length}` : "–"} />}
-        {manager && <Stat to="/section/communication" icon={<Megaphone />} label="Active announcements" value={activeAnnouncements?.length ?? "–"} />}
-        {manager && <Stat to="/staff" icon={<Users />} label="People" value={staff.data?.total ?? "–"} />}
-        {!manager && <Stat to="/reservations" icon={<CalendarDays />} label="Upcoming bookings" value={reservations.data?.total ?? "–"} />}
+        <Stat to="/buildings" icon={<Building2 />} label={t("Buildings")} value={buildings.data?.items.length ?? "–"} />
+        <Stat to="/rooms" icon={<DoorOpen />} label={t("Rooms")} value={rooms ?? "–"} />
+        {manager && <Stat to="/devices" icon={<Radio />} label={t("Devices online")} value={activeDevices ? `${onlineCount}/${activeDevices.length}` : "–"} />}
+        {manager && <Stat to="/section/communication" icon={<Megaphone />} label={t("Active announcements")} value={activeAnnouncements?.length ?? "–"} />}
+        {manager && <Stat to="/staff" icon={<Users />} label={t("People")} value={staff.data?.total ?? "–"} />}
+        {!manager && <Stat to="/reservations" icon={<CalendarDays />} label={t("Upcoming bookings")} value={reservations.data?.total ?? "–"} />}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
         {manager && (
-          <Box title="Devices" to="/devices" linkLabel="Manage" className="lg:col-span-2">
+          <Box title={t("Devices")} to="/devices" linkLabel="Manage" className="lg:col-span-2">
             {!activeDevices ? (
               <Empty>Loading…</Empty>
             ) : activeDevices.length === 0 ? (
@@ -158,7 +159,7 @@ export function DashboardPage() {
           </Box>
         )}
 
-        <Box title="Next reservations" to="/reservations" className={manager ? undefined : "lg:col-span-3"}>
+        <Box title={t("Next reservations")} to="/reservations" className={manager ? undefined : "lg:col-span-3"}>
           {!reservations.data ? (
             <Empty>Loading…</Empty>
           ) : reservations.data.items.length === 0 ? (
@@ -169,7 +170,7 @@ export function DashboardPage() {
                 <li key={r.id} className="py-2.5 text-sm">
                   <div className="truncate font-medium">{r.title}</div>
                   <div className="text-xs text-muted-foreground">
-                    {r.room?.code ?? "Room"} · {new Date(r.start).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}
+                    {r.room?.code ?? t("Room")} · {new Date(r.start).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}
                   </div>
                 </li>
               ))}
@@ -178,7 +179,7 @@ export function DashboardPage() {
         </Box>
 
         {manager && (
-          <Box title="Announcements" to="/announcements" className="lg:col-span-3">
+          <Box title={t("Announcements")} to="/announcements" className="lg:col-span-3">
             {!activeAnnouncements ? (
               <Empty>Loading…</Empty>
             ) : activeAnnouncements.length === 0 ? (
@@ -200,7 +201,7 @@ export function DashboardPage() {
 
       {manager && overview.data && (
         <div className="grid gap-4 lg:grid-cols-3">
-          <Box title="Rooms by status" to="/rooms" linkLabel="Rooms">
+          <Box title={t("Rooms by status")} to="/rooms" linkLabel="Rooms">
             {overview.data.rooms.byStatus.length === 0 ? (
               <Empty>No room yet.</Empty>
             ) : (
@@ -223,7 +224,7 @@ export function DashboardPage() {
             </p>
           </Box>
 
-          <Box title="Recent activity" to={user?.role === "admin" ? "/audit" : undefined} linkLabel="Audit log" className="lg:col-span-2">
+          <Box title={t("Recent activity")} to={user?.role === "admin" ? "/audit" : undefined} linkLabel="Audit log" className="lg:col-span-2">
             {user?.role !== "admin" ? (
               <Empty>The audit log is for administrators.</Empty>
             ) : overview.data.activity.length === 0 ? (
@@ -242,8 +243,8 @@ export function DashboardPage() {
             )}
           </Box>
 
-          <Box title="Export statistics" className="lg:col-span-3">
-            <p className="mb-3 text-sm text-muted-foreground">Download what the platform recorded as a spreadsheet (CSV, opens in Excel).</p>
+          <Box title={t("Export statistics")} className="lg:col-span-3">
+            <p className="mb-3 text-sm text-muted-foreground">{t("Download what the platform recorded as a spreadsheet (CSV, opens in Excel).")}</p>
             <div className="flex flex-wrap gap-2">
               {EXPORTS.filter((e) => !e.admin || user?.role === "admin").map((e) => (
                 <Button key={e.id} variant="outline" size="sm" asChild>

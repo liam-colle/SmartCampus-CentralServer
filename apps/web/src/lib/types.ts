@@ -1,22 +1,23 @@
+import { localized } from "@/i18n";
 export type Role = "admin" | "operator" | "staff";
 
-export const ROLE_LABEL: Record<Role, string> = { admin: "Admin", operator: "Operator", staff: "Staff" };
+export const ROLE_LABEL: Record<Role, string> = localized({ admin: "Admin", operator: "Operator", staff: "Staff" });
 
 /** A person can belong to several groups, e.g. a student who is also an operator. */
 export type Group = "admin" | "operator" | "student";
 export const GROUPS: Group[] = ["admin", "operator", "student"];
-export const GROUP_LABEL: Record<Group, string> = { admin: "Administrator", operator: "Operator", student: "Student" };
+export const GROUP_LABEL: Record<Group, string> = localized({ admin: "Administrator", operator: "Operator", student: "Student" });
 
 export const ROOM_TYPES = ["classroom", "lecture_hall", "lab", "office", "meeting", "other"] as const;
 export type RoomType = (typeof ROOM_TYPES)[number];
-export const ROOM_TYPE_LABEL: Record<RoomType, string> = {
+export const ROOM_TYPE_LABEL: Record<RoomType, string> = localized({
   classroom: "Classroom",
   lecture_hall: "Lecture hall",
   lab: "Lab",
   office: "Office",
   meeting: "Meeting room",
   other: "Other",
-};
+});
 
 export interface Building {
   id: string;
@@ -42,11 +43,11 @@ export interface Room {
 /** Mirrors SERVICES and AVAILABILITIES of @smartcampus/protocol. */
 export const SERVICES = ["pedagogical", "administrative"] as const;
 export type Service = (typeof SERVICES)[number];
-export const SERVICE_LABEL: Record<Service, string> = { pedagogical: "Pedagogical", administrative: "Administrative" };
+export const SERVICE_LABEL: Record<Service, string> = localized({ pedagogical: "Pedagogical", administrative: "Administrative" });
 
 export const AVAILABILITIES = ["available", "busy", "away", "absent"] as const;
 export type Availability = (typeof AVAILABILITIES)[number];
-export const AVAILABILITY_LABEL: Record<Availability, string> = { available: "Available", busy: "Busy", away: "Away", absent: "Absent" };
+export const AVAILABILITY_LABEL: Record<Availability, string> = localized({ available: "Available", busy: "Busy", away: "Away", absent: "Absent" });
 /** Status dots. Chosen per meaning, like the room statuses: they are data, not chrome. */
 export const AVAILABILITY_COLOR: Record<Availability, string> = { available: "#00a86b", busy: "#e5484d", away: "#f5a524", absent: "#8a9a92" };
 
@@ -86,11 +87,11 @@ export const floorLabel = (f: number) => (f === 0 ? "Ground floor" : f < 0 ? `Ba
 
 export const DEVICE_TYPES = ["door", "display", "access"] as const;
 export type DeviceType = (typeof DEVICE_TYPES)[number];
-export const DEVICE_TYPE_LABEL: Record<DeviceType, string> = {
+export const DEVICE_TYPE_LABEL: Record<DeviceType, string> = localized({
   door: "Door unit",
   display: "Faculty display",
   access: "Access unit",
-};
+});
 
 export interface Device {
   id: string;
@@ -190,7 +191,7 @@ export interface StatusChange {
 
 export const ANNOUNCE_PRIORITIES = ["info", "important", "urgent"] as const;
 export type AnnouncePriority = (typeof ANNOUNCE_PRIORITIES)[number];
-export const PRIORITY_LABEL: Record<AnnouncePriority, string> = { info: "Info", important: "Important", urgent: "Urgent" };
+export const PRIORITY_LABEL: Record<AnnouncePriority, string> = localized({ info: "Info", important: "Important", urgent: "Urgent" });
 
 export interface Targets {
   all?: boolean;
@@ -620,7 +621,7 @@ export interface AccessRule {
   createdBy: string;
 }
 
-export const ACCESS_REASON_LABEL = {
+export const ACCESS_REASON_LABEL = localized({
   granted: "Granted",
   unknown_card: "Unknown card",
   disabled: "Disabled account",
@@ -629,7 +630,7 @@ export const ACCESS_REASON_LABEL = {
   no_cache: "Offline without rules",
   cache_expired: "Offline copy expired",
   clock_invalid: "Door clock wrong",
-} as const;
+});
 
 export interface AccessPassage {
   id: string;
