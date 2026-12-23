@@ -4,7 +4,7 @@ import { HttpError } from "../lib/errors.js";
 import { toPublicUser, type PublicUser, type Role } from "../models/user.js";
 import { authenticateKey, publicUserOfKey, recordUse } from "./apiKeys.js";
 import { scopeFor } from "./apiKeyScopes.js";
-import { resolveSession } from "./sessions.js";
+import { resolveSessionDetails } from "./sessions.js";
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -55,8 +55,13 @@ export async function attachUser(req: Request, res: Response, next: NextFunction
   }
   const token = req.cookies?.[config.SESSION_COOKIE_NAME];
   if (typeof token === "string") {
-    const user = await resolveSession(token);
-    if (user) req.user = toPublicUser(user);
+    const found = await resolveSessionDetails(token);
+    if (found) {
+      req.user = toPublicUser(found.user);
+      // Signed in with Microsoft, which asked for its own second factor: the console does not send an administrator to set ours
+      // up before anything else. The actions that need a code still ask for one (`requireCodeFor`), so nothing is skipped there.
+      if (found.provider === "azure") req.user.twoFactor.required = false;
+    }
   }
   next();
 }

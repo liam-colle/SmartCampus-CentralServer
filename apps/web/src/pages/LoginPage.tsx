@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, Navigate, useLocation } from "react-router-dom";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/auth/AuthContext";
 import { ApiError } from "@/lib/api";
 import { Wordmark } from "@/components/Logo";
@@ -8,12 +8,24 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+/** What the server says when the Microsoft sign-in did not end in a session (it sends the browser back with `sso_error=<code>`). */
+const SSO_ERRORS: Record<string, string> = {
+  sso_no_account: "No account here matches your Microsoft account. Ask an administrator to create it.",
+  sso_use_password: "This account uses a second factor: sign in with your password and code.",
+  account_disabled: "This account is disabled.",
+  sso_expired: "The Microsoft sign-in took too long. Try again.",
+  sso_refused: "Microsoft refused the sign-in.",
+  sso_no_email: "Microsoft did not give an email address for this account.",
+};
+
 export function LoginPage() {
   const { user, loading, providers, sessionExpired, login, completeTwoFactor } = useAuth();
   const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const ssoError = searchParams.get("sso_error");
+  const [error, setError] = useState<string | null>(ssoError ? (SSO_ERRORS[ssoError] ?? "The Microsoft sign-in did not work. Try again.") : null);
   const [busy, setBusy] = useState(false);
   // Set once the password was right and a second factor is needed.
   const [challenge, setChallenge] = useState<string | null>(null);

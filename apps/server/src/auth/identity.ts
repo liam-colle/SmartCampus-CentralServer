@@ -41,10 +41,10 @@ export async function resolveExternalUser(
         identities: [identity],
       });
     } else {
-      throw new HttpError(403, "No account is registered for this user");
+      throw new HttpError(403, "No account is registered for this user", "sso_no_account");
     }
   }
 
-  if (user.disabled) throw new HttpError(403, "Account disabled");
+  if (user.disabled) throw new HttpError(403, "Account disabled", "account_disabled");
   return user;
 }
