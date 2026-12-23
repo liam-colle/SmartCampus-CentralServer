@@ -1,5 +1,6 @@
 import { refreshAccessCaches } from "../domain/accessCache.js";
 import { notifyFacultyChanged } from "../domain/faculty.js";
+import { refreshCtosHelp } from "../domain/ctosHelp.js";
 import { refreshEventAvailability, runDueIntegrations } from "../domain/integrations.js";
 import { refreshAllDoorReservations } from "../domain/reservations.js";
 import { runDueSchedules } from "../domain/schedules.js";
@@ -42,6 +43,8 @@ export function startScheduler() {
       await notifyFacultyChanged();
       // Renews the offline copy of the access rules before it expires.
       await refreshAccessCaches();
+      // Rooms come and go: the places a door offers directions to follow.
+      await refreshCtosHelp();
     }),
     REFRESH_EVERY_MS,
   );

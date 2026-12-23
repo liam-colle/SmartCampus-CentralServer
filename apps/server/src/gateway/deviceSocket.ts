@@ -13,6 +13,7 @@ import type { RawData, WebSocket } from "ws";
 import { refreshAccessOnConnect } from "../domain/accessCache.js";
 import { decideAccess, recordOfflinePassages } from "../domain/accessDecisions.js";
 import { decideCard } from "../domain/badges.js";
+import { submitCtosRequest } from "../domain/ctosRequests.js";
 import { announcer, closeGrant, runMaintenanceAction } from "../domain/maintenance.js";
 import { answerCall, dropCallsOf, hangUp, listPeers, relayCallAudio, startCall } from "../domain/calls.js";
 import { endLive, pushLive, startLive } from "../domain/liveVoice.js";
@@ -190,6 +191,11 @@ export function handleDeviceSocket(ws: WebSocket, ip: string, opts: DeviceSocket
       case "event.badge":
         await answerBadge(connection, msg);
         break;
+      case "ctos.request": {
+        const result = await submitCtosRequest(connection.deviceId, msg.id, msg.payload);
+        if (connection.open) connection.send("ctos.request.result", { ref: msg.id, ...result });
+        break;
+      }
       case "access.events": {
         const ids = await recordOfflinePassages(connection.deviceId, msg.payload.events);
         if (ids.length && connection.open) connection.send("access.events.ack", { ids });
